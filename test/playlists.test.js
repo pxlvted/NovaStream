@@ -190,7 +190,7 @@ test('playlist cover uploads are rejected when they would exceed the storage cap
 
 test('public Spotify playlist links import without an API token and save tracks to the library', async (t) => {
   const playlistUrl = 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=share';
-  let requestedUrl;
+  const requestedUrls = [];
   const embedData = {
     props: { pageProps: { state: { data: { entity: {
       type: 'playlist',
@@ -219,7 +219,22 @@ test('public Spotify playlist links import without an API token and save tracks 
     } } } } },
   };
   const fetchImpl = async (url, options) => {
-    requestedUrl = String(url);
+    const requestedUrl = String(url);
+    requestedUrls.push(requestedUrl);
+    if (requestedUrl.startsWith('https://open.spotify.com/embed/track/')) {
+      const id = requestedUrl.split('/').pop();
+      const imageUrl = `https://i.scdn.co/image/album-${id}`;
+      const trackData = {
+        props: { pageProps: { state: { data: { entity: {
+          type: 'track',
+          visualIdentity: { image: [{ url: imageUrl, maxWidth: 640 }] },
+        } } } } },
+      };
+      return new Response(
+        `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(trackData)}</script>`,
+        { status: 200, headers: { 'Content-Type': 'text/html' } },
+      );
+    }
     assert.equal(options.headers.Accept, 'text/html');
     assert.equal(options.headers.Authorization, undefined);
     return new Response(
@@ -233,7 +248,11 @@ test('public Spotify playlist links import without an API token and save tracks 
   await register(listener);
 
   const imported = await listener.post('/playlists/import/spotify').send({ url: playlistUrl }).expect(201);
-  assert.equal(requestedUrl, 'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M');
+  assert.deepEqual(requestedUrls.sort(), [
+    'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M',
+    'https://open.spotify.com/embed/track/3sK8wGT43QFpWrvNQsrQya',
+    'https://open.spotify.com/embed/track/4HCOHRCSQelz2GPX8iTamO',
+  ]);
   assert.equal(imported.body.playlist.name, 'Public Mix');
   assert.equal(imported.body.playlist.trackCount, 2);
 
@@ -248,7 +267,7 @@ test('public Spotify playlist links import without an API token and save tracks 
         externalId: 'spotify-3sK8wGT43QFpWrvNQsrQya',
         source: 'spotify',
         durationSeconds: 237,
-        coverUrl: 'https://i.scdn.co/image/playlist-cover',
+        coverUrl: 'https://i.scdn.co/image/album-3sK8wGT43QFpWrvNQsrQya',
       },
       {
         title: 'Second Song',
@@ -256,7 +275,7 @@ test('public Spotify playlist links import without an API token and save tracks 
         externalId: 'spotify-4HCOHRCSQelz2GPX8iTamO',
         source: 'spotify',
         durationSeconds: 225,
-        coverUrl: 'https://i.scdn.co/image/playlist-cover',
+        coverUrl: 'https://i.scdn.co/image/album-4HCOHRCSQelz2GPX8iTamO',
       },
     ]);
   });

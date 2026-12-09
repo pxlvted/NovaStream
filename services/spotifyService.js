@@ -1,6 +1,7 @@
 const { HttpError } = require('./httpError');
 
 const MAX_PLAYLIST_TRACKS = 500;
+const TRACK_COVER_FETCH_CONCURRENCY = 8;
 
 class SpotifyService {
   constructor({ apiKey, fetchImpl = global.fetch }) {
@@ -10,6 +11,40 @@ class SpotifyService {
 
   get enabled() {
     return Boolean(this.apiKey);
+  }
+
+  async fetchTrackCover(trackId) {
+    const response = await this.fetch(`https://open.spotify.com/embed/track/${trackId}`, {
+      headers: { Accept: 'text/html', 'User-Agent': 'NovaStream/1.0' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      throw new HttpError(response.status === 404 ? 404 : 502, 'Spotify could not load a track from that playlist');
+    }
+
+    const html = await response.text();
+    if (html.length > 2 * 1024 * 1024) {
+      throw new HttpError(502, 'Spotify track page is too large to import');
+    }
+    const dataTag = html.match(/<script\b(?=[^>]*\bid="__NEXT_DATA__")[^>]*>([\s\S]*?)<\/script>/i);
+    if (!dataTag) throw new HttpError(422, 'Spotify did not provide artwork for a playlist track');
+
+    let entity;
+    try {
+      entity = JSON.parse(dataTag[1]).props?.pageProps?.state?.data?.entity;
+    } catch {
+      throw new HttpError(502, 'Spotify returned invalid track data');
+    }
+    if (entity?.type !== 'track') {
+      throw new HttpError(422, 'Spotify did not provide artwork for a playlist track');
+    }
+
+    const images = entity.visualIdentity?.image;
+    if (!Array.isArray(images)) return null;
+    return images
+      .filter((image) => image && typeof image.url === 'string' && image.url.startsWith('https://'))
+      .sort((left, right) => (right.maxWidth || 0) - (left.maxWidth || 0))[0]?.url || null;
   }
 
   async importPublicPlaylist(playlistUrl) {
@@ -55,25 +90,36 @@ class SpotifyService {
       throw new HttpError(413, `Spotify playlists can contain at most ${MAX_PLAYLIST_TRACKS} tracks to import`);
     }
 
-    const coverUrl = entity.coverArt?.sources?.find((source) => source.url?.startsWith('https://'))?.url || null;
-    const tracks = entity.trackList.map((track) => {
+    const playlistTracks = entity.trackList.map((track) => {
       const id = typeof track.uri === 'string' ? track.uri.match(/^spotify:track:([a-zA-Z0-9]{22})$/)?.[1] : null;
       const title = typeof track.title === 'string' ? track.title.trim().slice(0, 300) : '';
       const artist = typeof track.subtitle === 'string' ? track.subtitle.replace(/\u0000/g, ', ').trim().slice(0, 300) : '';
       const duration = Number(track.duration);
       if (!id || !title || !artist) return null;
       return {
+        id,
         externalId: `spotify-${id}`,
         source: 'spotify',
         title,
         artist,
         album: null,
         durationSeconds: Number.isFinite(duration) && duration > 0 ? Math.round(duration / 1000) : null,
-        coverUrl,
       };
     }).filter(Boolean);
 
-    if (!tracks.length) throw new HttpError(422, 'No importable tracks were found in that playlist');
+    if (!playlistTracks.length) throw new HttpError(422, 'No importable tracks were found in that playlist');
+    const trackIds = [...new Set(playlistTracks.map((track) => track.id))];
+    const trackCovers = new Map();
+    for (let index = 0; index < trackIds.length; index += TRACK_COVER_FETCH_CONCURRENCY) {
+      const batch = trackIds.slice(index, index + TRACK_COVER_FETCH_CONCURRENCY);
+      const covers = await Promise.all(batch.map(async (id) => [id, await this.fetchTrackCover(id)]));
+      for (const [id, trackCoverUrl] of covers) trackCovers.set(id, trackCoverUrl);
+    }
+    const tracks = playlistTracks.map(({ id, ...track }) => ({
+      ...track,
+      coverUrl: trackCovers.get(id) || null,
+    }));
+
     return {
       name: typeof entity.name === 'string' && entity.name.trim()
         ? entity.name.trim().slice(0, 60)
