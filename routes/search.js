@@ -109,14 +109,30 @@ module.exports = function createSearchRouter({ db, musicSearch, searchLimiter })
     res.json({ basedOn: seeds.map((seed) => seed.artist), results: enrichTracks(picks, req.user.id) });
   }));
 
+  for (const kind of ['artist', 'album']) {
+    router.get(`/${kind}s/:source/:id`, searchLimiter, catchAsync(async (req, res) => {
+      const detail = await musicSearch.catalog.detail(kind, req.params.source, req.params.id);
+      res.json({ ...detail, tracks: enrichTracks(detail.tracks, req.user.id) });
+    }));
+  }
+
   router.get('/', searchLimiter, catchAsync(async (req, res) => {
     const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     if (query.length < 2 || query.length > 100) {
       throw new HttpError(400, 'Search query must be between 2 and 100 characters');
     }
     const limit = Math.min(25, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
-    const results = await musicSearch.search(query, limit);
-    res.json({ query, results: enrichTracks(results, req.user.id) });
+    const tracks = musicSearch.search(query, limit);
+    if (req.query.include !== 'catalog') {
+      return res.json({ query, results: enrichTracks(await tracks, req.user.id) });
+    }
+    const count = Math.min(limit, 6);
+    const groups = await Promise.allSettled([tracks, musicSearch.catalog.search('artist', query, count),
+      musicSearch.catalog.search('album', query, count)]);
+    if (groups.every((group) => group.status === 'rejected')) throw groups[0].reason;
+    const [songs, artists, albums] = groups.map((group) => group.value || []);
+    const unavailable = ['Songs', 'Artists', 'Albums'].filter((_, i) => groups[i].status === 'rejected');
+    res.json({ query, results: enrichTracks(songs, req.user.id), artists, albums, unavailable });
   }));
 
   return router;

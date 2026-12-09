@@ -27,7 +27,7 @@ For `NODE_ENV=production`, serve the app through HTTPS (for example, behind a TL
 ## Features
 
 - Username/password registration and login with bcrypt hashing and server-side sessions (SQLite-backed).
-- Debounced search across Deezer → iTunes (and optional Spotify preferred).
+- Search songs, artists, and albums. Artist profiles show popular tracks and releases. Open an album to play its tracks in order or save an editable copy to Your Library. Catalog browsing uses Deezer with an iTunes fallback. Song search also supports the optional Spotify token.
 - Download jobs with progress polling; audio saved to `storage/audio/artist/album/songname.mp3`, covers to `storage/covers/`.
 - The `storage/audio/`, `storage/covers/`, and `storage/tmp/` directories are created automatically on startup.
 - Storage cap enforcement (`MAX_STORAGE_MB`) across audio + covers; 507 returned when exceeded. When usage reaches `STORAGE_CLEANUP_THRESHOLD_PERCENT` (default `90`), expired songs and covers are removed until usage falls below the threshold or no more TTL-expired media can be reclaimed.
@@ -50,6 +50,9 @@ For `NODE_ENV=production`, serve the app through HTTPS (for example, behind a TL
 | POST | `/auth/logout` | Yes |
 | GET | `/auth/me` | Yes |
 | GET | `/search?q=...` | Yes |
+| GET | `/search?q=...&include=catalog` | Yes |
+| GET | `/search/artists/:source/:id` | Yes |
+| GET | `/search/albums/:source/:id` | Yes |
 | POST | `/download` | Yes |
 | GET | `/download/status/:id` | Yes |
 | GET | `/songs` | Yes |
@@ -58,6 +61,7 @@ For `NODE_ENV=production`, serve the app through HTTPS (for example, behind a TL
 | GET | `/playlists` | Yes |
 | POST | `/playlists` | Yes |
 | POST | `/playlists/import/spotify` | Yes |
+| POST | `/playlists/import/album` with `{ "source": "deezer", "id": 302127 }` | Yes |
 | PATCH | `/playlists/:playlistId` | Yes |
 | PUT | `/playlists/:playlistId/cover` | Yes |
 | GET | `/playlists/:playlistId` | Yes |

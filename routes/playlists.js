@@ -82,7 +82,7 @@ function serializeTrack(track) {
   };
 }
 
-module.exports = function createPlaylistsRouter({ db, storage, spotifyService }) {
+module.exports = function createPlaylistsRouter({ db, storage, spotifyService, catalog, searchLimiter }) {
   const router = express.Router();
   router.use(requireAuth);
 
@@ -145,35 +145,41 @@ module.exports = function createPlaylistsRouter({ db, storage, spotifyService })
     }
   }));
 
-  router.post('/import/spotify', catchAsync(async (req, res) => {
-    if (typeof req.body?.url !== 'string' || req.body.url.length > 1000) {
-      throw new HttpError(400, 'Enter a valid Spotify playlist link');
-    }
-    const imported = await spotifyService.importPublicPlaylist(req.body.url.trim());
-    if (imported.name.toLowerCase() === 'favorites') {
-      imported.name = 'Favorites (Spotify)';
-    }
-
+  function saveImportedPlaylist(userId, imported, copyAlbum = false) {
+    let name = imported.name;
     let result;
     try {
       result = db.transaction(() => {
+        if (copyAlbum) {
+          const exists = db.prepare('SELECT 1 FROM playlists WHERE user_id = ? AND name = ?');
+          let copy = 1;
+          while (name.toLowerCase() === 'favorites' || exists.get(userId, name)) {
+            const suffix = ` (${++copy})`;
+            name = imported.name.slice(0, 60 - suffix.length) + suffix;
+          }
+        }
         const playlistResult = db.prepare(`
           INSERT INTO playlists (user_id, name) VALUES (?, ?)
-        `).run(req.user.id, imported.name);
+        `).run(userId, name);
         const playlistId = Number(playlistResult.lastInsertRowid);
         const insertTrack = db.prepare(`
           INSERT INTO playlist_tracks
             (playlist_id, external_id, source, title, artist, album, duration_seconds, cover_url)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(playlist_id, source, external_id) DO NOTHING
         `);
         let trackCount = 0;
+        const seen = new Set();
         for (const track of imported.tracks) {
+          if (!copyAlbum) {
+            const key = `${track.source}:${track.externalId}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+          }
           trackCount += insertTrack.run(playlistId, track.externalId, track.source, track.title,
             track.artist, track.album, track.durationSeconds, track.coverUrl).changes;
         }
         return { id: playlistId, trackCount };
-      })();
+      }).immediate();
     } catch (error) {
       if (String(error.code).startsWith('SQLITE_CONSTRAINT_UNIQUE')) {
         throw new HttpError(409, `You already have a playlist named “${imported.name}”`);
@@ -181,15 +187,26 @@ module.exports = function createPlaylistsRouter({ db, storage, spotifyService })
       throw error;
     }
 
-    res.status(201).json({
-      playlist: {
-        id: result.id,
-        name: imported.name,
-        description: 'A playlist made for your listening.',
-        coverUrl: imported.tracks[0].coverUrl,
-        trackCount: result.trackCount,
-      },
-    });
+    return { ...result, name, description: 'A playlist made for your listening.', coverUrl: imported.tracks[0].coverUrl };
+  }
+
+  router.post('/import/spotify', catchAsync(async (req, res) => {
+    if (typeof req.body?.url !== 'string' || req.body.url.length > 1000) {
+      throw new HttpError(400, 'Enter a valid Spotify playlist link');
+    }
+    const imported = await spotifyService.importPublicPlaylist(req.body.url.trim());
+    if (imported.name.toLowerCase() === 'favorites') imported.name = 'Favorites (Spotify)';
+    res.status(201).json({ playlist: saveImportedPlaylist(req.user.id, imported) });
+  }));
+
+  router.post('/import/album', searchLimiter, catchAsync(async (req, res) => {
+    const album = await catalog.detail('album', req.body?.source, String(req.body?.id));
+    if (!album.tracks.length) throw new HttpError(422, 'This album has no available tracks');
+    if (album.incomplete && req.body?.availableTracksOnly !== true) {
+      throw new HttpError(422, 'The full album track list is unavailable');
+    }
+    const imported = { name: album.name.trim().slice(0, 60), tracks: album.tracks.map(validateTrack) };
+    res.status(201).json({ playlist: saveImportedPlaylist(req.user.id, imported, true) });
   }));
 
   router.patch('/:playlistId', catchAsync(async (req, res) => {
@@ -369,10 +386,10 @@ module.exports = function createPlaylistsRouter({ db, storage, spotifyService })
     const result = db.prepare(`
       INSERT INTO playlist_tracks
         (playlist_id, external_id, source, title, artist, album, duration_seconds, cover_url)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(playlist_id, source, external_id) DO NOTHING
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM playlist_tracks WHERE playlist_id = ? AND source = ? AND external_id = ?)
     `).run(playlistId, track.externalId, track.source, track.title, track.artist,
-      track.album, track.durationSeconds, track.coverUrl);
+      track.album, track.durationSeconds, track.coverUrl, playlistId, track.source, track.externalId);
     if (result.changes) {
       db.prepare('UPDATE playlists SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(playlistId);
     }

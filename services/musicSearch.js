@@ -1,4 +1,5 @@
 const { HttpError } = require('./httpError');
+const { CatalogService, deezerTrack, itunesTrack } = require('./catalog');
 
 class MusicSearchService {
   constructor({ config, cacheManager, spotifyService, fetchImpl = global.fetch }) {
@@ -6,13 +7,21 @@ class MusicSearchService {
     this.cache = cacheManager;
     this.spotify = spotifyService;
     this.fetch = fetchImpl;
+    this.catalog = new CatalogService({
+      requestJson: (url) => this.requestJson(url), cache: this.cache, ttlMinutes: config.cacheTtlMinutes,
+    });
   }
 
   async requestJson(url) {
-    const response = await this.fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NovaStream/1.0' },
-      signal: AbortSignal.timeout(8000),
-    });
+    let response;
+    try {
+      response = await this.fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'NovaStream/1.0' },
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch {
+      throw new HttpError(502, 'The music provider could not be reached');
+    }
     if (!response.ok) {
       throw new HttpError(response.status === 429 ? 429 : 502, `Music provider request failed (${response.status})`);
     }
@@ -25,15 +34,7 @@ class MusicSearchService {
     url.searchParams.set('limit', String(limit));
     const payload = await this.requestJson(url);
     if (payload.error) throw new HttpError(502, 'Deezer returned an error');
-    return (payload.data || []).map((track) => ({
-      songName: track.title,
-      artist: track.artist?.name || 'Unknown artist',
-      album: track.album?.title || null,
-      albumCoverUrl: track.album?.cover_xl || track.album?.cover_big || track.album?.cover || null,
-      durationSeconds: Number.isFinite(track.duration) ? track.duration : null,
-      externalId: `deezer-${track.id}`,
-      source: 'deezer',
-    })).filter((track) => track.songName && track.externalId !== 'deezer-undefined');
+    return (payload.data || []).filter((track) => track.id && track.title).map((track) => deezerTrack(track));
   }
 
   async searchItunes(query, limit) {
@@ -42,15 +43,8 @@ class MusicSearchService {
     url.searchParams.set('entity', 'song');
     url.searchParams.set('limit', String(limit));
     const payload = await this.requestJson(url);
-    return (payload.results || []).map((track) => ({
-      songName: track.trackName || track.collectionName,
-      artist: track.artistName || 'Unknown artist',
-      album: track.collectionName || null,
-      albumCoverUrl: track.artworkUrl100?.replace('100x100', '600x600') || null,
-      durationSeconds: track.trackTimeMillis ? Math.round(track.trackTimeMillis / 1000) : null,
-      externalId: `itunes-${track.trackId || track.collectionId}`,
-      source: 'itunes',
-    })).filter((track) => track.songName && !track.externalId.endsWith('undefined'));
+    return (payload.results || []).map(itunesTrack)
+      .filter((track) => track.songName && !track.externalId.endsWith('undefined'));
   }
 
   async search(query, limit = 20) {

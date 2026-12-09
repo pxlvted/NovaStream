@@ -68,11 +68,11 @@ CREATE TABLE IF NOT EXISTS playlist_tracks (
   duration_seconds INTEGER,
   cover_url TEXT,
   added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE(playlist_id, source, external_id),
   FOREIGN KEY(playlist_id) REFERENCES playlists(id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks(playlist_id, added_at);
+CREATE INDEX IF NOT EXISTS idx_playlist_tracks_recording ON playlist_tracks(playlist_id, source, external_id);
 
 CREATE TABLE IF NOT EXISTS downloads (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

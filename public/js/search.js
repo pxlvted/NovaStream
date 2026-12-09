@@ -1,4 +1,5 @@
 import { api, formatDuration, makeCover, makeElement, showToast } from './utils.js';
+import { catalogCards, catalogHref } from './catalog.js';
 
 export function initSearch({ onPlay, onTrackDownload, onMore }) {
   const input = document.getElementById('search-input');
@@ -6,20 +7,53 @@ export function initSearch({ onPlay, onTrackDownload, onMore }) {
   const grid = document.getElementById('search-results');
   const status = document.getElementById('search-status');
   const empty = document.getElementById('search-empty');
+  const filters = document.getElementById('search-filters');
   let timer = null;
   let controller = null;
   let currentQuery = '';
   let requestNumber = 0;
 
-  function render(results) {
+  let selectedGroup = 'All';
+
+  function render({ results, artists, albums, unavailable }) {
     grid.replaceChildren();
-    empty.hidden = results.length > 0;
-    if (!results.length) {
-      empty.querySelector('h3').textContent = 'No tracks found';
-      empty.querySelector('p').textContent = 'Try another artist, title, or a more general search.';
+    filters.replaceChildren();
+    const groups = [['Artists', artists], ['Albums', albums], ['Songs', results]].filter(([, items]) => items.length);
+    filters.hidden = groups.length < 2;
+    empty.hidden = Boolean(groups.length);
+    const count = results.length + artists.length + albums.length;
+    status.textContent = [`${count} result${count === 1 ? '' : 's'}`,
+      unavailable.length && `${unavailable.join(' and ')} unavailable`].filter(Boolean).join(' · ');
+    if (!groups.length) {
+      empty.querySelector('h3').textContent = 'No results found';
+      empty.querySelector('p').textContent = 'Try another artist, album, or song title.';
       return;
     }
+    const names = ['All', ...groups.map(([name]) => name)];
+    if (!names.includes(selectedGroup)) selectedGroup = 'All';
+    function select(name) {
+      selectedGroup = name;
+      for (const section of grid.children) section.hidden = name !== 'All' && section.dataset.group !== name;
+      for (const button of filters.children) button.setAttribute('aria-pressed', String(button.textContent === name));
+    }
+    for (const name of names) {
+      const button = makeElement('button', 'search-filter', name);
+      button.type = 'button';
+      button.addEventListener('click', () => select(name));
+      filters.append(button);
+    }
+    for (const [name, items] of groups) {
+      const section = makeElement('section', 'search-group');
+      section.dataset.group = name;
+      section.append(makeElement('h2', 'catalog-section-title', name),
+        name === 'Songs' ? trackCards(items) : catalogCards(name.toLowerCase(), items));
+      grid.append(section);
+    }
+    select(selectedGroup);
+  }
 
+  function trackCards(results) {
+    const cards = makeElement('div', 'results-grid');
     for (const song of results) {
       const downloaded = Boolean(song.downloaded);
       const downloading = song.status === 'downloading';
@@ -28,10 +62,12 @@ export function initSearch({ onPlay, onTrackDownload, onMore }) {
       card.dataset.externalId = song.externalId;
 
       const info = makeElement('div', 'song-info');
+      const artist = makeElement(song.artistId ? 'a' : 'p', 'song-artist', song.artist);
+      if (song.artistId) artist.href = catalogHref('artists', song.source, song.artistId);
+      const album = makeElement(song.albumId ? 'a' : 'p', 'song-album', song.album || 'Single');
+      if (song.albumId) album.href = catalogHref('albums', song.source, song.albumId);
       info.append(
-        makeElement('h3', 'song-title', song.songName),
-        makeElement('p', 'song-artist', song.artist),
-        makeElement('p', 'song-album', song.album || 'Single'),
+        makeElement('h3', 'song-title', song.songName), artist, album,
       );
       card.append(info);
 
@@ -88,31 +124,36 @@ export function initSearch({ onPlay, onTrackDownload, onMore }) {
       fill.style.width = downloading ? '2%' : '0%';
       progress.append(fill);
       card.append(progress);
-      grid.append(card);
+      cards.append(card);
     }
+    return cards;
   }
 
   async function executeSearch(query) {
+    controller?.abort();
+    const thisRequest = ++requestNumber;
+    if (query.trim() !== currentQuery) selectedGroup = 'All';
     currentQuery = query.trim();
     if (currentQuery.length < 2) {
       grid.replaceChildren();
+      filters.hidden = true;
       status.textContent = '';
       empty.hidden = false;
       empty.querySelector('h3').textContent = 'What are you in the mood for?';
       empty.querySelector('p').textContent = 'Search for an artist, song, or album to start exploring.';
       return;
     }
-    controller?.abort();
     controller = new AbortController();
-    const thisRequest = ++requestNumber;
     status.textContent = 'Searching…';
     try {
-      const data = await api(`/search?q=${encodeURIComponent(currentQuery)}&limit=20`, { signal: controller.signal });
+      const data = await api(`/search?q=${encodeURIComponent(currentQuery)}&limit=20&include=catalog`, { signal: controller.signal });
       if (thisRequest !== requestNumber) return;
-      render(data.results);
-      status.textContent = `${data.results.length} track${data.results.length === 1 ? '' : 's'}`;
+      render(data);
     } catch (error) {
       if (error.name === 'AbortError' || thisRequest !== requestNumber) return;
+      grid.replaceChildren();
+      filters.hidden = true;
+      empty.hidden = true;
       status.textContent = 'Search unavailable';
       showToast(error.message);
     }
@@ -133,12 +174,8 @@ export function initSearch({ onPlay, onTrackDownload, onMore }) {
     focus: () => input.focus(),
     reset: () => {
       clearTimeout(timer);
-      controller?.abort();
-      currentQuery = '';
       input.value = '';
-      grid.replaceChildren();
-      status.textContent = '';
-      empty.hidden = false;
+      executeSearch('');
     },
   };
 }

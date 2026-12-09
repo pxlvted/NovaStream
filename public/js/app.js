@@ -1,6 +1,7 @@
 import { api, formatDuration, makeCover, makeElement, showToast, state } from './utils.js';
 import { initAuth } from './auth.js';
 import { initSearch } from './search.js';
+import { showCatalog } from './catalog.js';
 import { createPlayer } from './player.js';
 import { createDownloadManager } from './download.js';
 
@@ -25,6 +26,8 @@ let recommendationArtists = [];
 let recommendationsLoading = true;
 let recommendationError = null;
 let recommendationRequest = 0;
+let pageController;
+let searchScroll = 0;
 
 const downloads = createDownloadManager({
   onChange: async (job) => {
@@ -96,14 +99,44 @@ search = initSearch({
 });
 
 function showPage(name) {
-  if (name === 'home') loadRecommendations();
-  document.getElementById('home-view').hidden = name !== 'home';
-  document.getElementById('search-view').hidden = name !== 'search';
-  document.getElementById('playlist-view').hidden = name !== 'playlist';
+  const hash = `#/${name}`;
+  if (location.hash === hash) renderLocation();
+  else location.hash = hash;
+}
+
+function renderLocation() {
+  if (!state.user) return;
+  pageController?.abort();
+  pageController = new AbortController();
+  closeTrackMenu();
+  const main = document.querySelector('.main-content');
+  if (!document.getElementById('search-view').hidden) searchScroll = main.scrollTop;
+  const catalog = location.hash.match(/^#\/(artists|albums)\/(deezer|itunes)\/([1-9]\d*)$/);
+  const playlist = location.hash.match(/^#\/playlist\/([1-9]\d*)$/);
+  const name = catalog ? 'catalog' : playlist ? 'playlist' : location.hash === '#/search' ? 'search' : 'home';
+  state.currentPlaylist = null;
+  renderSidebarPlaylists();
+  const status = document.getElementById('page-status');
+  status.hidden = !playlist;
+  status.textContent = playlist ? 'Loading playlist…' : '';
+  for (const section of document.querySelectorAll('main .page-view')) {
+    section.hidden = section.id !== name + '-view' || Boolean(playlist);
+  }
+  main.scrollTop = name === 'search' ? searchScroll : 0;
   document.querySelectorAll('.nav-button').forEach((button) => {
-    button.classList.toggle('active', button.dataset.view === name);
+    button.classList.toggle('active', button.dataset.view === (catalog ? 'search' : name));
+  });
+  if (name === 'home') loadRecommendations();
+  if (playlist) loadPlaylist(Number(playlist[1]));
+  if (catalog) showCatalog({
+    kind: catalog[1], source: catalog[2], id: catalog[3], signal: pageController.signal,
+    onPlay: (tracks, startIndex) => player.playQueue(tracks.map(normalizedTrack), { startIndex }),
+    onMore: (song, button) => showTrackMenu(button, song),
+    onSaved: loadPlaylists,
   });
 }
+
+window.addEventListener('hashchange', renderLocation);
 
 window.addEventListener('pageshow', (event) => {
   if (event.persisted && !document.getElementById('home-view').hidden) loadRecommendations();
@@ -348,7 +381,7 @@ function renderSidebarPlaylists() {
       makeElement('span', '', `Playlist · ${playlist.trackCount} song${playlist.trackCount === 1 ? '' : 's'}`),
     );
     item.append(copy);
-    item.addEventListener('click', () => loadPlaylist(playlist.id));
+    item.addEventListener('click', () => showPage(`playlist/${playlist.id}`));
     container.append(item);
   }
 }
@@ -613,8 +646,11 @@ function buildPlaylistTrack(track, index, playlistId) {
 }
 
 async function loadPlaylist(playlistId) {
+  if (location.hash !== `#/playlist/${playlistId}` || !state.user) return;
+  const { signal } = pageController;
   try {
-    const { playlist, tracks } = await api(`/playlists/${playlistId}`);
+    const { playlist, tracks } = await api(`/playlists/${playlistId}`, { signal });
+    if (signal.aborted) return;
     state.currentPlaylist = playlist;
     currentPlaylistTracks = tracks;
     const favoritesPlaylist = isFavoritesPlaylist(playlist);
@@ -668,9 +704,12 @@ async function loadPlaylist(playlistId) {
     document.getElementById('playlist-shuffle-button').disabled = !hasPlayableTracks;
     document.getElementById('playlist-repeat-button').disabled = !hasPlayableTracks;
     document.getElementById('playlist-delete-button').hidden = favoritesPlaylist;
-    showPage('playlist');
+    document.getElementById('page-status').hidden = true;
+    document.getElementById('playlist-view').hidden = false;
     renderSidebarPlaylists();
   } catch (error) {
+    if (signal.aborted) return;
+    document.getElementById('page-status').textContent = error.message;
     showToast(`Could not open playlist: ${error.message}`);
   }
 }
@@ -720,11 +759,10 @@ function beginPlaylistEdit(field) {
     finished = true;
     editor.disabled = true;
     try {
-      const { playlist: updated } = await api(`/playlists/${playlist.id}`, {
+      await api(`/playlists/${playlist.id}`, {
         method: 'PATCH',
         body: { [field]: value },
       });
-      state.currentPlaylist = { ...playlist, ...updated };
       editor.replaceWith(original);
       await Promise.all([loadPlaylist(playlist.id), loadPlaylists()]);
       showToast(field === 'name' ? 'Playlist name updated.' : 'Playlist description updated.', 'success');
@@ -764,7 +802,7 @@ async function createPlaylist(name) {
     await addTrackToPlaylist(playlist.id, pendingTrack);
     pendingTrack = null;
   } else {
-    await loadPlaylist(playlist.id);
+    showPage(`playlist/${playlist.id}`);
   }
 }
 
@@ -775,11 +813,14 @@ async function onAuthenticated(user) {
   document.getElementById('username-display').textContent = user.username;
   const hour = new Date().getHours();
   document.getElementById('day-greeting').textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  showPage('home');
+  renderLocation();
   await Promise.all([loadSongs(), loadPlaylists()]);
 }
 
 function onLogout() {
+  pageController?.abort();
+  if (state.user) history.replaceState(null, '', location.pathname + location.search);
+  searchScroll = 0;
   lastDiscoveryPicks = [];
   downloads.reset();
   player.reset();
@@ -854,7 +895,7 @@ document.getElementById('import-spotify-form').addEventListener('submit', async 
     });
     document.getElementById('import-spotify-dialog').close();
     await loadPlaylists();
-    await loadPlaylist(playlist.id);
+    showPage(`playlist/${playlist.id}`);
     showToast(`Imported “${playlist.name}” with ${playlist.trackCount} tracks.`, 'success');
     form.reset();
   } catch (failure) {

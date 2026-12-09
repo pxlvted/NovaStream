@@ -89,7 +89,7 @@ async function createApplication(options = {}) {
   app.use('/auth', createAuthRouter({ db, loginLimiter }));
   app.use('/search', createSearchRouter({ db, musicSearch, searchLimiter }));
   app.use('/download', createDownloadRouter({ db, storage, downloader }));
-  app.use('/playlists', createPlaylistsRouter({ db, storage, spotifyService }));
+  app.use('/playlists', createPlaylistsRouter({ db, storage, spotifyService, catalog: musicSearch.catalog, searchLimiter }));
   app.use('/', createPlaybackRouter({ db, storage, cache }));
   app.use('/storage', createStorageRouter({ config, storage, cache, sessionStore }));
 

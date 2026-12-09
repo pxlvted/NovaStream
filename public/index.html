@@ -105,6 +105,7 @@
             </header>
 
             <main class="main-content">
+                <p id="page-status" class="muted" role="status" hidden></p>
                 <section id="home-view" class="page-view" aria-labelledby="home-title">
                     <div class="home-heading">
                         <p class="eyebrow" id="day-greeting">Good evening</p>
@@ -132,11 +133,10 @@
                 <section id="search-view" class="page-view" aria-labelledby="search-title">
                     <div class="page-heading">
                         <h1 id="search-title">Find your next favorite.</h1>
-                        <p class="muted">Search millions of tracks!</p>
                     </div>
                     <form id="search-form" class="search-form" role="search">
                         <span class="search-icon" aria-hidden="true">⌕</span>
-                        <label class="sr-only" for="search-input">Search songs or artists</label>
+                        <label class="sr-only" for="search-input">Search songs, artists, or albums</label>
                         <input id="search-input" type="search" minlength="2" maxlength="100" autocomplete="off" placeholder="Search songs, artists, or albums…">
                         <button class="button button-primary" type="submit">Search</button>
                     </form>
@@ -144,7 +144,8 @@
                         <h2 id="results-heading">Search results</h2>
                         <span id="search-status" class="muted" role="status"></span>
                     </div>
-                    <div id="search-results" class="results-grid" aria-live="polite"></div>
+                    <div id="search-filters" class="search-filters" role="group" aria-label="Result types" hidden></div>
+                    <div id="search-results"></div>
                     <div id="search-empty" class="empty-state">
                         <span class="empty-icon" aria-hidden="true">♫</span>
                         <h3>What are you in the mood for?</h3>
@@ -152,6 +153,7 @@
                     </div>
                 </section>
 
+                <section id="catalog-view" class="page-view" aria-label="Music catalog" hidden></section>
                 <section id="playlist-view" class="page-view" aria-labelledby="playlist-title" hidden>
                     <input id="playlist-cover-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
                     <header class="playlist-header">
