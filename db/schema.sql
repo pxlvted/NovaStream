@@ -100,6 +100,15 @@ CREATE TABLE IF NOT EXISTS listening_history (
   FOREIGN KEY(song_id) REFERENCES songs(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS playback_state (
+  user_id INTEGER PRIMARY KEY,
+  queue_json TEXT NOT NULL DEFAULT '[]',
+  queue_index INTEGER NOT NULL DEFAULT -1,
+  position_seconds REAL NOT NULL DEFAULT 0,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_listening_history_user_played
   ON listening_history(user_id, played_at DESC);
 

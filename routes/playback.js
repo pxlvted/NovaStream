@@ -47,6 +47,42 @@ module.exports = function createPlaybackRouter({ db, storage, cache }) {
     res.json({ songs: songs.map(serializeSong) });
   });
 
+  router.get('/playback-state', requireAuth, (req, res) => {
+    const state = db.prepare('SELECT queue_json, queue_index, position_seconds FROM playback_state WHERE user_id = ?').get(req.user.id);
+    let queue = [];
+    if (state) {
+      const ids = JSON.parse(state.queue_json);
+      queue = ids.map((id) => {
+        const song = getLibrarySong(db, req.user.id, id);
+        return song?.status === 'completed' ? serializeSong(song) : null;
+      }).filter(Boolean);
+    }
+    res.json({ state: state ? { queue, queueIndex: Math.min(state.queue_index, queue.length - 1), positionSeconds: state.position_seconds } : null });
+  });
+
+  router.put('/playback-state', requireAuth, (req, res) => {
+    const queue = Array.isArray(req.body?.queue) ? req.body.queue : null;
+    const queueIndex = Number(req.body?.queueIndex);
+    const positionSeconds = Number(req.body?.positionSeconds);
+    if (!queue || queue.length > 500 || !Number.isInteger(queueIndex) || queueIndex < -1 || queueIndex >= queue.length || !Number.isFinite(positionSeconds) || positionSeconds < 0) {
+      throw new HttpError(400, 'Invalid playback state');
+    }
+    const songs = queue.map((item) => {
+      const id = Number(item?.id);
+      if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Invalid queue track');
+      const song = getLibrarySong(db, req.user.id, id);
+      if (!song || song.status !== 'completed') throw new HttpError(400, 'Queue tracks must be in your playable library');
+      return id;
+    });
+    const storedQueue = JSON.stringify(songs);
+    db.prepare(`INSERT INTO playback_state (user_id, queue_json, queue_index, position_seconds, updated_at)
+      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(user_id) DO UPDATE SET queue_json = excluded.queue_json, queue_index = excluded.queue_index,
+      position_seconds = excluded.position_seconds, updated_at = CURRENT_TIMESTAMP`)
+      .run(req.user.id, storedQueue, queue.length ? queueIndex : -1, positionSeconds);
+    res.json({ success: true });
+  });
+
   router.post('/history/:songId', requireAuth, (req, res) => {
     const songId = parseId(req.params.songId, 'song id');
     const song = getLibrarySong(db, req.user.id, songId);

@@ -94,7 +94,7 @@ async function createApplication(options = {}) {
   app.use('/storage', createStorageRouter({ config, storage, cache, sessionStore }));
 
   app.use((req, res, next) => {
-    if (/^\/(auth|search|download|playlists|songs|history|stream|covers|storage)(\/|$)/.test(req.path)) {
+    if (/^\/(auth|search|download|playlists|songs|history|playback-state|stream|covers|storage)(\/|$)/.test(req.path)) {
       return res.status(404).json({ error: 'Endpoint not found', code: 404 });
     }
     if ((req.method === 'GET' || req.method === 'HEAD') && req.accepts('html')) {

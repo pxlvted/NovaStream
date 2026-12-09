@@ -13,6 +13,8 @@ export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePl
   let repeatQueue = false;
   let seeking = false;
   let playRequest = 0;
+  let restorePosition = 0;
+  let restoreOnMetadata = false;
 
   function notifyQueueChange() {
     previousButton.disabled = queueIndex < 0;
@@ -74,6 +76,18 @@ export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePl
     playButton.disabled = false;
     audio.src = `/stream/${song.id}`;
     audio.load();
+    restoreOnMetadata = restorePosition > 0;
+    if (restoreOnMetadata) {
+      const position = restorePosition;
+      const applyPosition = () => {
+        if (!restoreOnMetadata || !Number.isFinite(audio.duration)) return;
+        audio.currentTime = Math.min(position, Math.max(0, audio.duration - 0.5));
+        restoreOnMetadata = false;
+        restorePosition = 0;
+        audio.removeEventListener('loadedmetadata', applyPosition);
+      };
+      audio.addEventListener('loadedmetadata', applyPosition);
+    }
     try { await audio.play(); } catch (error) {
       if (error.name !== 'NotAllowedError') showToast(`Playback failed: ${error.message}`);
     }
@@ -224,6 +238,18 @@ export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePl
     },
     setRepeatQueue(repeat) {
       repeatQueue = repeat;
+    },
+    async restore(state) {
+      if (!state?.queue?.length || state.queueIndex < 0 || state.queueIndex >= state.queue.length) return;
+      queue = [...state.queue];
+      queueIndex = state.queueIndex;
+      restorePosition = Number(state.positionSeconds) || 0;
+      repeatQueue = false;
+      notifyQueueChange();
+      await startSong(queue[queueIndex]);
+    },
+    getPlaybackState() {
+      return { queue: [...queue], queueIndex, positionSeconds: audio.currentTime || 0 };
     },
     reset() {
       playRequest += 1;

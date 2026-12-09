@@ -9,7 +9,10 @@ const favoriteTrackIds = new Map();
 const player = createPlayer({
   onSongChange: updateFavoriteButton,
   onListen: recordSongPlay,
-  onQueueChange: renderQueue,
+  onQueueChange: (songs, index) => {
+    renderQueue(songs, index);
+    if (state.user) savePlaybackState();
+  },
   onEnsurePlayable: ensureSongInstalled,
   onPrefetchSong: prefetchNextSong,
 });
@@ -61,6 +64,22 @@ async function prefetchNextSong(song) {
     }
   });
 }
+
+let playbackSaveTimer;
+function savePlaybackState() {
+  clearTimeout(playbackSaveTimer);
+  playbackSaveTimer = setTimeout(() => {
+    if (state.user) api('/playback-state', { method: 'PUT', body: player.getPlaybackState() }).catch(() => {});
+  }, 1000);
+}
+
+setInterval(() => { if (state.user) savePlaybackState(); }, 5000);
+window.addEventListener('pagehide', () => {
+  if (state.user) {
+    const body = JSON.stringify(player.getPlaybackState());
+    fetch('/playback-state', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  }
+});
 
 search = initSearch({
   onPlay: (song, ui) => {
@@ -815,6 +834,12 @@ async function onAuthenticated(user) {
   document.getElementById('day-greeting').textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   renderLocation();
   await Promise.all([loadSongs(), loadPlaylists()]);
+  try {
+    const { state: saved } = await api('/playback-state');
+    await player.restore(saved);
+  } catch (error) {
+    showToast(`Could not restore playback: ${error.message}`);
+  }
 }
 
 function onLogout() {
