@@ -197,6 +197,13 @@ export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePl
       audio.pause();
     }
   });
+  document.addEventListener('keydown', (event) => {
+    if (event.code !== 'Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    if (target?.isContentEditable || target?.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]')) return;
+    event.preventDefault();
+    if (currentSong) playButton.click();
+  }, true);
   previousButton.addEventListener('click', skipPrevious);
   nextButton.addEventListener('click', skipNext);
   seek.addEventListener('pointerdown', () => { seeking = true; });
