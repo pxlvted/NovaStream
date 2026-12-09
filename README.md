@@ -5,16 +5,18 @@ Self-hosted, Spotify-inspired music streaming with local audio downloads, global
 ## Prerequisites
 
 - Node.js ≥ 20
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) on PATH, or set `YT_DLP_PATH` / `FFMPEG_PATH` in `.env`.
+- yt-dlp and FFmpeg are provisioned automatically. yt-dlp is downloaded from its official GitHub release on first start, and FFmpeg is installed with the `ffmpeg-static` npm dependency. Set `YT_DLP_PATH` or `FFMPEG_PATH` in `.env` only to use custom binaries.
 - Optional: a Spotify Web API bearer token in `SPOTIFY_API_KEY` for preferred metadata.
 
 ## Setup
 
 ```bash
 npm install
-cp .env.example .env   # edit values as needed
+cp .env.example .env   # edit required values as needed
 npm start
 ```
+
+The first start downloads yt-dlp into `storage/tools/`; keep an internet connection available for that initial download. `npm install` installs the platform-specific FFmpeg binary.
 
 The server listens on all IPv4 interfaces. On the host, open `http://localhost:3000` (or the configured `PORT`). To connect from another computer on the same LAN, open the `LAN access` address printed at startup, such as `http://192.168.1.25:3000`.
 

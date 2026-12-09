@@ -12,6 +12,7 @@ const { CacheManager } = require('./services/cacheManager');
 const { SpotifyService } = require('./services/spotifyService');
 const { MusicSearchService } = require('./services/musicSearch');
 const { Downloader } = require('./services/downloader');
+const { ensureMediaTools } = require('./services/mediaTools');
 const createAuthRouter = require('./routes/auth');
 const createSearchRouter = require('./routes/search');
 const createDownloadRouter = require('./routes/download');
@@ -22,7 +23,8 @@ const createPlaylistsRouter = require('./routes/playlists');
 const noopLimiter = (req, res, next) => next();
 
 async function createApplication(options = {}) {
-  const config = options.config || loadEnv();
+  let config = options.config || loadEnv();
+  if (!options.downloadRunner) config = await ensureMediaTools(config);
   const db = options.db || createDatabase(config);
   const storage = new StorageManager(config, db);
   await storage.initialize();

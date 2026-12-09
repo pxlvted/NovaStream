@@ -45,6 +45,10 @@ function loadEnv(overrides = {}) {
   const maxStorageMb = positiveNumber(read('MAX_STORAGE_MB'), 'MAX_STORAGE_MB');
   const storageDir = path.resolve(rootDir, read('STORAGE_DIR', './storage'));
   const nodeEnv = read('NODE_ENV', 'development');
+  const ytDlpPathOverride = read('YT_DLP_PATH');
+  const ffmpegPathOverride = read('FFMPEG_PATH');
+  const bundledYtDlpPath = path.join(storageDir, 'tools', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
+  const bundledFfmpegPath = require('ffmpeg-static');
 
   return Object.freeze({
     rootDir,
@@ -61,8 +65,12 @@ function loadEnv(overrides = {}) {
     cacheMetadataItems: positiveInteger(read('CACHE_METADATA_ITEMS', 500), 'CACHE_METADATA_ITEMS'),
     cacheCoverItems: positiveInteger(read('CACHE_COVER_ITEMS', 100), 'CACHE_COVER_ITEMS'),
     spotifyApiKey: read('SPOTIFY_API_KEY') || null,
-    ytDlpPath: read('YT_DLP_PATH', 'yt-dlp'),
-    ffmpegPath: read('FFMPEG_PATH') || null,
+    ytDlpPath: ytDlpPathOverride || bundledYtDlpPath,
+    ytDlpPathOverride: Boolean(ytDlpPathOverride),
+    bundledYtDlpPath,
+    ffmpegPath: ffmpegPathOverride || bundledFfmpegPath,
+    ffmpegPathOverride: Boolean(ffmpegPathOverride),
+    bundledFfmpegPath,
     downloadTimeoutMs: positiveInteger(read('DOWNLOAD_TIMEOUT_MS', 300000), 'DOWNLOAD_TIMEOUT_MS'),
     nodeEnv,
     corsOrigin: read('CORS_ORIGIN') || null,

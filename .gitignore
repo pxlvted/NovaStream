@@ -10,5 +10,6 @@ storage/covers/*
 !storage/covers/.gitkeep
 storage/tmp/*
 !storage/tmp/.gitkeep
+storage/tools/
 coverage/
 .DS_Store
