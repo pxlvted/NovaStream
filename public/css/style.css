@@ -810,9 +810,94 @@ img { display: block; }
 }
 .player-icon-button:hover,
 .control-button:hover { color: var(--text); }
-.player-icon-button.is-favorite { color: var(--red); }
+
 .player-center { min-width: 0; display: grid; justify-items: center; gap: 4px; }
-.player-controls { display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; }
+.player-controls { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.player-controls .play-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  box-shadow: 0 2px 8px #0004;
+}
+#play-button:enabled:active { transform: scale(.96); }
+#play-button:disabled { transform: none; }
+.player-glyph { display: block; width: 21px; height: 21px; fill: currentColor; }
+.pause-mark,
+.playing .play-mark,
+.mute-mark,
+.volume-icon[data-level="low"] .outer-wave,
+.volume-icon[data-level="muted"] .volume-wave { display: none; }
+.playing .pause-mark,
+.volume-icon[data-level="muted"] .mute-mark { display: inline; }
+#player-favorite-button,
+#queue-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  transition: background var(--transition), color var(--transition);
+}
+#player-favorite-button:enabled:hover,
+#queue-button:hover { background: var(--surface-hover); color: var(--text); }
+.heart-glyph { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+#player-favorite-button[aria-pressed="true"],
+#queue-button[aria-expanded="true"] { background: #3d2828; color: var(--red-hover); }
+#player-favorite-button[aria-pressed="true"] .heart-glyph { fill: currentColor; }
+.skip-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff16;
+  border-radius: 12px;
+  padding: 0;
+  background: #242424;
+  color: #dedede;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+@media (hover: hover) {
+  .skip-button:enabled:hover {
+    border-color: #ffffff36;
+    background: #343434;
+    color: var(--text);
+  }
+}
+.skip-button:enabled:active {
+  border-color: var(--red-hover);
+  background: #3d2828;
+  color: var(--text);
+}
+.skip-button:focus-visible { outline-color: var(--red-hover); }
+.skip-button:disabled { opacity: .42; }
+
+.skip-icon {
+  position: relative;
+  width: 20px;
+  height: 16px;
+}
+.skip-icon-previous { transform: scaleX(-1); }
+.skip-icon::before,
+.skip-icon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: currentColor;
+  forced-color-adjust: none;
+}
+.skip-icon::before {
+  left: 2px;
+  width: 11px;
+  clip-path: polygon(0 12%, 12% 5%, 100% 46%, 100% 54%, 12% 95%, 0 88%);
+}
+.skip-icon::after {
+  right: 2px;
+  width: 3px;
+  border-radius: 1px;
+}
 .play-button {
   width: 32px;
   min-height: 32px;
@@ -845,9 +930,8 @@ img { display: block; }
 #seek-slider:hover,
 #volume-slider:hover { accent-color: var(--red); }
 .volume-control { display: flex; align-items: center; justify-content: end; gap: 4px; }
-.volume-control .volume-icon { color: var(--muted); width: 22px; text-align: center; }
+.volume-control .volume-icon { color: var(--muted); margin-inline: 6px 2px; }
 #volume-slider { width: 100px; }
-#queue-button[aria-expanded="true"] { color: var(--red); }
 .queue-sidebar {
   position: fixed;
   z-index: 60;
@@ -962,9 +1046,6 @@ img { display: block; }
   .volume-control { display: flex; }
   .volume-control > :not(#queue-button) { display: none; }
   .player-center { min-width: 150px; }
-  .player-controls .control-button { display: none; }
-  #previous-track-button,
-  #next-track-button { display: grid; }
   .player-timeline { grid-template-columns: 32px minmax(70px, 1fr) 32px; }
   #seek-slider { min-width: 70px; }
 }
@@ -1373,7 +1454,6 @@ img.album-cover-image {
   .sidebar-section-heading .icon-button { width: 38px; min-height: 38px; }
   .app-shell { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
   .app-body { grid-column: 2; }
-  .player { grid-template-columns: minmax(0, 1fr) auto; }
   .player-track-copy { max-width: 130px; }
   .playlist-header { grid-template-columns: 100px minmax(0, 1fr); gap: 12px; padding-top: 16px; }
   .playlist-type { margin-bottom: 4px; font-size: 10px; }

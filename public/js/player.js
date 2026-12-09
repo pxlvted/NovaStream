@@ -126,15 +126,19 @@ export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePl
     await startSong(queue[queueIndex]);
   }
 
+  const volumeIcon = document.querySelector('.volume-icon');
+  function updateVolumeIcon() {
+    volumeIcon.dataset.level = audio.muted || audio.volume === 0 ? 'muted' : audio.volume <= 0.5 ? 'low' : 'high';
+  }
+  audio.addEventListener('volumechange', updateVolumeIcon);
   audio.volume = Number(volume.value);
+  updateVolumeIcon();
   audio.addEventListener('play', () => {
-    playButton.textContent = '❚❚';
     playButton.classList.add('playing');
     playButton.setAttribute('aria-label', 'Pause');
     onListen?.(currentSong);
   });
   audio.addEventListener('pause', () => {
-    playButton.textContent = '▶';
     playButton.classList.remove('playing');
     playButton.setAttribute('aria-label', 'Play');
   });

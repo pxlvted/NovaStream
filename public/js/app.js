@@ -137,8 +137,6 @@ function updateFavoriteButton(song = player.getCurrentSong()) {
   const key = favoriteTrackKey(song);
   const isFavorite = Boolean(key && favoriteTrackIds.has(key));
   button.disabled = !key;
-  button.textContent = isFavorite ? '♥' : '♡';
-  button.classList.toggle('is-favorite', isFavorite);
   button.setAttribute('aria-pressed', String(isFavorite));
   button.setAttribute('aria-label', isFavorite ? 'Remove from Favorites' : 'Add to Favorites');
 }
@@ -894,6 +892,7 @@ const queueButton = document.getElementById('queue-button');
 function setQueueOpen(open) {
   queueSidebar.hidden = !open;
   queueButton.setAttribute('aria-expanded', String(open));
+  queueButton.setAttribute('aria-label', open ? 'Close queue' : 'Open queue');
 }
 queueButton.addEventListener('click', () => setQueueOpen(queueSidebar.hidden));
 document.getElementById('queue-close-button').addEventListener('click', () => setQueueOpen(false));

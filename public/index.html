@@ -226,14 +226,22 @@
                     <strong id="player-title">Nothing playing</strong>
                     <span id="player-artist">Choose a song from your library</span>
                 </div>
-                <button id="player-favorite-button" class="player-icon-button" type="button" aria-label="Add to Favorites" aria-pressed="false" disabled>♡</button>
+                <button id="player-favorite-button" class="player-icon-button" type="button" aria-label="Add to Favorites" aria-pressed="false" disabled>
+                    <svg class="player-glyph heart-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 5.8a5.1 5.1 0 0 0-7.2 0L12 7.1l-1.3-1.3a5.1 5.1 0 0 0-7.2 7.2L12 21l8.5-8a5.1 5.1 0 0 0 0-7.2Z"/></svg>
+                </button>
                 <button id="player-more-button" class="player-icon-button" type="button" aria-label="More options">•••</button>
             </div>
             <div class="player-center">
                 <div class="player-controls">
-                    <button id="previous-track-button" class="control-button" type="button" aria-label="Previous" disabled>|‹</button>
-                    <button id="play-button" class="play-button" type="button" aria-label="Play" disabled>▶</button>
-                    <button id="next-track-button" class="control-button" type="button" aria-label="Next" disabled>›|</button>
+                    <button id="previous-track-button" class="skip-button" type="button" aria-label="Previous track" disabled>
+                        <span class="skip-icon skip-icon-previous" aria-hidden="true"></span>
+                    </button>
+                    <button id="play-button" class="play-button" type="button" aria-label="Play" disabled>
+                        <svg class="player-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="play-mark" d="M7 4.8a1.2 1.2 0 0 1 1.8-1l12 7.2a1.2 1.2 0 0 1 0 2l-12 7.2a1.2 1.2 0 0 1-1.8-1z"/><g class="pause-mark"><rect x="5" y="4" width="5" height="16" rx="1.4"/><rect x="14" y="4" width="5" height="16" rx="1.4"/></g></svg>
+                    </button>
+                    <button id="next-track-button" class="skip-button" type="button" aria-label="Next track" disabled>
+                        <span class="skip-icon" aria-hidden="true"></span>
+                    </button>
                 </div>
                 <div class="player-timeline">
                     <span id="current-time">0:00</span>
@@ -243,8 +251,10 @@
                 </div>
             </div>
             <div class="volume-control">
-                <button id="queue-button" class="control-button" type="button" aria-label="Open queue" aria-expanded="false" aria-controls="queue-sidebar">≡</button>
-                <span class="volume-icon" aria-hidden="true">◖</span>
+                <button id="queue-button" class="control-button" type="button" aria-label="Open queue" aria-expanded="false" aria-controls="queue-sidebar">
+                    <svg class="player-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18M3 11h11M3 17h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15 12.2a.8.8 0 0 1 1.2-.7l5.6 3.6a.8.8 0 0 1 0 1.4l-5.6 3.6a.8.8 0 0 1-1.2-.7z"/></svg>
+                </button>
+                <span class="volume-icon" aria-hidden="true"><svg class="player-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h4l5-4v14l-5-4H3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path class="volume-wave" d="M15.5 8.4a5.3 5.3 0 0 1 0 7.2"/><path class="volume-wave outer-wave" d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/><path class="mute-mark" d="m16 10 4 4m0-4-4 4"/></g></svg></span>
                 <label class="sr-only" for="volume-slider">Volume</label>
                 <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.8">
             </div>
