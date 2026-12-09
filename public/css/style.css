@@ -85,6 +85,7 @@ img { display: block; }
 }
 
 .auth-hero {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -112,7 +113,13 @@ img { display: block; }
   object-fit: contain;
 }
 
-.brand-large { position: absolute; top: 28px; left: 34px; }
+.brand-large {
+  position: absolute;
+  top: 28px;
+  left: 34px;
+  width: clamp(40px, 4vw, 64px);
+  height: clamp(40px, 4vw, 64px);
+}
 
 .hero-copy { max-width: 620px; }
 .hero-copy .eyebrow,
