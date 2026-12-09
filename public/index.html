@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#0b0e0c">
     <meta name="description" content="NovaStream — your self-hosted music library.">
     <title>NovaStream</title>
+    <script src="/js/theme.js"></script>
     <link rel="stylesheet" href="/css/style.css">
     <script type="module" src="/js/app.js"></script>
 </head>
@@ -34,6 +35,7 @@
 
         <section class="auth-panel" aria-label="Account access">
             <div class="auth-card">
+                <button class="theme-toggle" type="button" aria-label="Light mode" aria-pressed="false" title="Switch to light mode"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="theme-moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg></button>
                 <p class="eyebrow">Welcome</p>
                 <h2 id="auth-heading">Good to see you</h2>
                 <p id="auth-subtitle" class="muted">Log in to continue to your library.</p>
@@ -90,6 +92,7 @@
                     <button id="history-forward" type="button" class="circle-button" aria-label="Go forward">›</button>
                 </div>
                 <div class="topbar-actions">
+                    <button class="theme-toggle" type="button" aria-label="Light mode" aria-pressed="false" title="Switch to light mode"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="theme-moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg></button>
                     <div class="user-menu">
                         <img id="user-avatar" class="avatar" src="/images/logo.png" alt="" aria-hidden="true" decoding="async" loading="lazy">
                         <span id="username-display" class="username-display"></span>

@@ -428,18 +428,11 @@ function renderDiscovery() {
       makeElement('p', '', song.artist),
       makeElement('p', '', song.album || 'Single'),
     );
-    const actions = makeElement('div', 'recommendation-actions');
-    const download = makeElement('button', 'button button-primary recommendation-download');
-    download.type = 'button';
-    download.textContent = song.status === 'downloading' ? 'Downloading…' : 'Download';
-    download.disabled = song.status === 'downloading';
-    download.addEventListener('click', () => downloads.start(song, { button: download, card }).catch(() => {}));
     const more = makeElement('button', 'track-more-button', '•••');
     more.type = 'button';
     more.setAttribute('aria-label', `More options for ${song.songName}`);
     more.addEventListener('click', () => showTrackMenu(more, song));
-    actions.append(download, more);
-    card.append(info, actions);
+    card.append(info, more);
     grid.append(card);
   }
 }
