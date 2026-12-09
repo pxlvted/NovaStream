@@ -2,12 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createTestContext, register, jsonResponse } = require('./helpers');
 
-test('recommendations use playlists and listening history and exclude known songs', async (t) => {
+test('recommendations use playlists and listening history and include downloaded songs', async (t) => {
   const fetchImpl = async (url) => {
     const artist = new URL(String(url)).searchParams.get('q');
     const baseId = artist === 'Listen Artist' ? 1000 : 2000;
     const knownId = artist === 'Listen Artist' ? 900 : 800;
-    const data = Array.from({ length: 25 }, (_, index) => {
+    const data = Array.from({ length: 12 }, (_, index) => {
       const id = index === 0 ? knownId : baseId + index;
       return {
         id,
@@ -45,8 +45,15 @@ test('recommendations use playlists and listening history and exclude known song
   await context.agent().get('/search/recommendations').expect(401);
 
   const recommendations = await listener.get('/search/recommendations').expect(200);
-  assert.equal(recommendations.body.results.length, 25);
+  const next = await listener.get('/search/recommendations').expect(200);
+  assert.equal(recommendations.body.results.length, 12);
+  assert.equal(next.body.results.length, 12);
+  const bothVisits = [...recommendations.body.results, ...next.body.results];
+  assert.equal(new Set(bothVisits.map((track) => track.externalId)).size, 24);
   assert.ok(recommendations.body.basedOn.includes('Listen Artist'));
   assert.ok(recommendations.body.basedOn.includes('Playlist Artist'));
-  assert.ok(!recommendations.body.results.some((track) => ['deezer-800', 'deezer-900'].includes(track.externalId)));
+  const downloaded = bothVisits.find((track) => track.externalId === 'deezer-900');
+  assert.equal(downloaded.songId, songId);
+  assert.equal(downloaded.downloaded, true);
+  assert.ok(recommendations.body.results.some((track) => !track.downloaded));
 });

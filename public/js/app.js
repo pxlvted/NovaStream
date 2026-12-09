@@ -18,6 +18,7 @@ let menuTrack = null;
 let menuPlaylistId = null;
 let menuPlaylistTrackId = null;
 let recommendations = [];
+let lastDiscoveryPicks = [];
 let currentPlaylistTracks = [];
 let playlistRepeatEnabled = false;
 let recommendationArtists = [];
@@ -95,6 +96,7 @@ search = initSearch({
 });
 
 function showPage(name) {
+  if (name === 'home') loadRecommendations();
   document.getElementById('home-view').hidden = name !== 'home';
   document.getElementById('search-view').hidden = name !== 'search';
   document.getElementById('playlist-view').hidden = name !== 'playlist';
@@ -102,6 +104,14 @@ function showPage(name) {
     button.classList.toggle('active', button.dataset.view === name);
   });
 }
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && !document.getElementById('home-view').hidden) loadRecommendations();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !document.getElementById('home-view').hidden) loadRecommendations();
+});
 
 function normalizedTrack(track) {
   return {
@@ -447,6 +457,23 @@ async function loadRecommendations() {
     const response = await api('/search/recommendations');
     if (request !== recommendationRequest) return;
     recommendations = response.results;
+    const historyKey = `discover-last-visit:${state.user.id}`;
+    try {
+      const stored = JSON.parse(localStorage.getItem(historyKey));
+      if (Array.isArray(stored)) lastDiscoveryPicks = stored;
+    } catch { /* Use session history when storage is unavailable. */ }
+    const previousIds = new Set(lastDiscoveryPicks.map((track) => track.externalId));
+    recommendations.sort((a, b) => Number(previousIds.has(a.externalId)) - Number(previousIds.has(b.externalId)));
+    const first = lastDiscoveryPicks[0];
+    if (first && recommendations.length > 1) {
+      let next = recommendations.findIndex((track) => track.externalId !== first.externalId && track.albumCoverUrl !== first.albumCoverUrl);
+      if (next < 0) next = recommendations.findIndex((track) => track.externalId !== first.externalId);
+      if (next > 0) recommendations.unshift(...recommendations.splice(next, 1));
+    }
+    lastDiscoveryPicks = recommendations.map(({ externalId, albumCoverUrl }) => ({ externalId, albumCoverUrl }));
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(lastDiscoveryPicks));
+    } catch { /* Session history still supports returning to Home. */ }
     recommendationArtists = response.basedOn;
   } catch (error) {
     if (request !== recommendationRequest) return;
@@ -750,10 +777,10 @@ async function onAuthenticated(user) {
   document.getElementById('day-greeting').textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   showPage('home');
   await Promise.all([loadSongs(), loadPlaylists()]);
-  await loadRecommendations();
 }
 
 function onLogout() {
+  lastDiscoveryPicks = [];
   downloads.reset();
   player.reset();
   search.reset();
@@ -774,7 +801,6 @@ const auth = initAuth({ onAuthenticated, onAnonymous: onLogout, onLogout });
 document.querySelectorAll('.nav-button').forEach((button) => {
   button.addEventListener('click', () => {
     showPage(button.dataset.view);
-    if (button.dataset.view === 'home') loadRecommendations();
   });
 });
 document.querySelectorAll('[data-view="search"]:not(.nav-button)').forEach((button) => {

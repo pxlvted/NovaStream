@@ -69,12 +69,16 @@ img { display: block; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: #5a5a5a;
+  background: color-mix(in srgb, var(--red) 45%, var(--muted));
   border: 3px solid transparent;
   border-radius: 10px;
   background-clip: padding-box;
 }
-::-webkit-scrollbar-thumb:hover { background: light-dark(#68625f, #777); border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--red); border: 3px solid transparent; background-clip: padding-box; }
+
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--red) 45%, var(--muted)) transparent; }
+}
 
 .auth-shell {
   width: 100%;
@@ -509,7 +513,6 @@ img { display: block; }
   overflow-y: hidden;
   padding: 2px 0 12px;
   scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
 }
 .discovery-grid .content-card { flex: 0 0 168px; scroll-snap-align: start; }
 .recommendation-copy { min-width: 0; }
