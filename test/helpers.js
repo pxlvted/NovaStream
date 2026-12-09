@@ -17,6 +17,7 @@ async function createTestContext(options = {}) {
     STORAGE_DIR: path.join(tempDir, 'storage'),
     MAX_STORAGE_MB: options.maxStorageMb || 1,
     CACHE_TTL_MINUTES: options.cacheTtlMinutes || 60,
+    STORAGE_CLEANUP_THRESHOLD_PERCENT: options.storageCleanupThresholdPercent || 90,
     SPOTIFY_API_KEY: options.spotifyApiKey || '',
     NODE_ENV: options.nodeEnv || 'test',
     CACHE_METADATA_ITEMS: 20,

@@ -30,9 +30,9 @@ For `NODE_ENV=production`, serve the app through HTTPS (for example, behind a TL
 - Debounced search across Deezer → iTunes (and optional Spotify preferred).
 - Download jobs with progress polling; audio saved to `storage/audio/artist/album/songname.mp3`, covers to `storage/covers/`.
 - The `storage/audio/`, `storage/covers/`, and `storage/tmp/` directories are created automatically on startup.
-- Storage cap enforcement (`MAX_STORAGE_MB`) across audio + covers; 507 returned when exceeded.
+- Storage cap enforcement (`MAX_STORAGE_MB`) across audio + covers; 507 returned when exceeded. When usage reaches `STORAGE_CLEANUP_THRESHOLD_PERCENT` (default `90`), expired songs and covers are removed until usage falls below the threshold or no more TTL-expired media can be reclaimed.
 - In-memory LRU caches for metadata and covers; near-cap eviction.
-- TTL cleanup of stale songs, covers, and sessions (hourly and via `POST /storage/cleanup`).
+- TTL cleanup of stale songs, covers, and sessions (`CACHE_TTL_MINUTES`, hourly and via `POST /storage/cleanup`). Playback refreshes a song's retention age.
 - HTML5 audio player with range streaming, seek, volume, and mobile-responsive custom CSS.
 - Personalized home recommendations based on playlist artists and recently played songs, with a bounded per-user listening history.
 - Private user playlists with sidebar navigation, track add/remove actions, playlist deletion, double-click inline editing for regular playlist names and descriptions, and custom image uploads. Favorites keeps its fixed name, description, and `/images/favorites.jpg` artwork.

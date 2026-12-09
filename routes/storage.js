@@ -5,6 +5,7 @@ function formatStats(usage, config) {
   return {
     ...usage,
     maxStorageMb: config.maxStorageMb,
+    storageCleanupThresholdPercent: config.storageCleanupThresholdPercent,
     usedMb: Number((usage.usedBytes / 1024 / 1024).toFixed(2)),
     availableMb: Number((usage.availableBytes / 1024 / 1024).toFixed(2)),
     percentUsed: Number(usage.percentUsed.toFixed(1)),

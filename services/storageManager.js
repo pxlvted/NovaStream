@@ -9,6 +9,7 @@ class StorageManager {
     this.db = db;
     this.reservations = new Map();
     this.lastUsage = null;
+    this.reservationQueue = Promise.resolve();
   }
 
   async initialize() {
@@ -81,12 +82,25 @@ class StorageManager {
   }
 
   isNearCap() {
-    return this.lastUsage !== null && this.lastUsage / this.config.maxStorageBytes >= 0.9;
+    return this.lastUsage !== null
+      && this.lastUsage / this.config.maxStorageBytes >= this.config.storageCleanupThresholdPercent / 100;
   }
 
   async reserve(bytes) {
     if (!Number.isSafeInteger(bytes) || bytes < 0) throw new Error('Invalid storage reservation');
-    const usage = await this.getUsage();
+    const reservation = this.reservationQueue.then(() => this.reserveAvailable(bytes));
+    this.reservationQueue = reservation.catch(() => {});
+    return reservation;
+  }
+
+  async reserveAvailable(bytes) {
+    let usage = await this.getUsage();
+    const cleanupThresholdBytes = this.config.maxStorageBytes * this.config.storageCleanupThresholdPercent / 100;
+    const projectedUsageBytes = usage.usedBytes + usage.reservedBytes + bytes;
+    if (projectedUsageBytes >= cleanupThresholdBytes) {
+      await this.cleanup({ projectedUsageBytes });
+      usage = await this.getUsage();
+    }
     if (usage.usedBytes + usage.reservedBytes + bytes > this.config.maxStorageBytes) {
       throw new HttpError(507, `Storage limit of ${this.config.maxStorageMb} MB would be exceeded`);
     }
@@ -165,12 +179,17 @@ class StorageManager {
     }
   }
 
-  async cleanup() {
+  async cleanup({ projectedUsageBytes } = {}) {
     const cutoff = toSqlDate(new Date(Date.now() - this.config.cacheTtlMinutes * 60 * 1000));
+    const initialUsage = await this.getUsage();
+    const cleanupThresholdBytes = this.config.maxStorageBytes * this.config.storageCleanupThresholdPercent / 100;
+    const pressureUsageBytes = projectedUsageBytes ?? initialUsage.usedBytes + initialUsage.reservedBytes;
+    const underPressure = pressureUsageBytes >= cleanupThresholdBytes;
     const staleSongs = this.db.prepare(`
       SELECT * FROM songs
       WHERE status != 'downloading'
         AND COALESCE(last_accessed, created_at) < ?
+      ORDER BY COALESCE(last_accessed, created_at), id
     `).all(cutoff);
 
     let deletedSongs = 0;
@@ -189,6 +208,8 @@ class StorageManager {
           deletedCovers += 1;
         }
       }
+
+      if (underPressure && pressureUsageBytes - bytesFreed < cleanupThresholdBytes) break;
     }
 
     const referencedCovers = new Set([
@@ -202,6 +223,7 @@ class StorageManager {
       if (referencedCovers.has(absolutePath)) continue;
       const stat = await fs.stat(absolutePath);
       if (stat.mtimeMs < Date.now() - this.config.cacheTtlMinutes * 60 * 1000) {
+        if (underPressure && pressureUsageBytes - bytesFreed < cleanupThresholdBytes) break;
         await fs.rm(absolutePath);
         bytesFreed += stat.size;
         deletedCovers += 1;

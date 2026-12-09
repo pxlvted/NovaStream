@@ -57,6 +57,22 @@ test('oversized downloads fail with 507 and never exceed the storage cap', async
   await agent.post('/download').send({ ...baseSong, externalId: 'deezer-no-space' }).expect(507);
 });
 
+test('concurrent storage reservations cannot exceed the configured cap', async (t) => {
+  const context = await createTestContext({ maxStorageMb: 0.001 });
+  t.after(() => context.cleanup());
+
+  const results = await Promise.allSettled([
+    context.services.storage.reserve(700),
+    context.services.storage.reserve(400),
+  ]);
+  const reservations = results.filter((result) => result.status === 'fulfilled');
+  assert.equal(reservations.length, 1);
+  assert.equal(results.filter((result) => result.status === 'rejected').length, 1);
+  const usage = await context.services.storage.getUsage();
+  assert.ok(usage.usedBytes + usage.reservedBytes <= usage.maxBytes);
+  for (const result of reservations) context.services.storage.release(result.value);
+});
+
 test('TTL cleanup deletes stale songs and covers but preserves recently accessed media', async (t) => {
   const context = await createTestContext({ cacheTtlMinutes: 60 });
   t.after(() => context.cleanup());
@@ -91,6 +107,39 @@ test('TTL cleanup deletes stale songs and covers but preserves recently accessed
   assert.equal(context.db.prepare('SELECT COUNT(*) AS count FROM user_songs WHERE song_id = ?').get(fresh.id).count, 1);
 });
 
+test('storage pressure removes only enough TTL-expired media to fall below the configured threshold', async (t) => {
+  const context = await createTestContext({
+    maxStorageMb: 0.02,
+    storageCleanupThresholdPercent: 90,
+    downloadRunner: async ({ outputPath }) => fs.promises.writeFile(outputPath, Buffer.alloc(2048, 1)),
+  });
+  t.after(() => context.cleanup());
+  const agent = context.agent();
+  await register(agent);
+
+  const downloads = [];
+  for (let index = 0; index < 10; index += 1) {
+    const started = await agent.post('/download').send({
+      ...baseSong,
+      externalId: `deezer-pressure-${index}`,
+    }).expect(202);
+    await waitForDownload(agent, started.body.downloadId);
+    downloads.push(context.db.prepare('SELECT * FROM songs WHERE id = ?').get(started.body.songId));
+  }
+
+  const old = '2000-01-01 00:00:00';
+  context.db.prepare('UPDATE songs SET last_accessed = ? WHERE id IN (?, ?)').run(old, downloads[0].id, downloads[1].id);
+  const reservation = await context.services.storage.reserve(1);
+  context.services.storage.release(reservation);
+
+  assert.equal(fs.existsSync(downloads[0].file_path), false);
+  assert.equal(fs.existsSync(downloads[1].file_path), true);
+  assert.equal(fs.existsSync(downloads[2].file_path), true);
+  const usage = await context.services.storage.getUsage();
+  assert.ok(usage.usedBytes < context.config.maxStorageBytes * 0.9);
+  assert.ok(usage.usedBytes <= context.config.maxStorageBytes);
+});
+
 test('environment validation fails fast for missing or insecure required settings', () => {
   assert.throws(() => loadEnv({
     PORT: '', SESSION_SECRET: '', DB_PATH: '', MAX_STORAGE_MB: '', CACHE_TTL_MINUTES: '',
@@ -99,4 +148,14 @@ test('environment validation fails fast for missing or insecure required setting
     PORT: 3000, SESSION_SECRET: 'too-short', DB_PATH: './test.sqlite',
     MAX_STORAGE_MB: 500, CACHE_TTL_MINUTES: 1440,
   }), /at least 32 characters/);
+  const config = loadEnv({
+    PORT: 3000, SESSION_SECRET: 'test-only-session-secret-with-at-least-32-characters',
+    DB_PATH: './test.sqlite', MAX_STORAGE_MB: 500, CACHE_TTL_MINUTES: 1440,
+  });
+  assert.equal(config.storageCleanupThresholdPercent, 90);
+  assert.throws(() => loadEnv({
+    PORT: 3000, SESSION_SECRET: 'test-only-session-secret-with-at-least-32-characters',
+    DB_PATH: './test.sqlite', MAX_STORAGE_MB: 500, CACHE_TTL_MINUTES: 1440,
+    STORAGE_CLEANUP_THRESHOLD_PERCENT: 101,
+  }), /must be at most 100/);
 });

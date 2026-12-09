@@ -43,6 +43,13 @@ function loadEnv(overrides = {}) {
   }
 
   const maxStorageMb = positiveNumber(read('MAX_STORAGE_MB'), 'MAX_STORAGE_MB');
+  const storageCleanupThresholdPercent = positiveNumber(
+    read('STORAGE_CLEANUP_THRESHOLD_PERCENT', 90),
+    'STORAGE_CLEANUP_THRESHOLD_PERCENT',
+  );
+  if (storageCleanupThresholdPercent > 100) {
+    throw new Error('STORAGE_CLEANUP_THRESHOLD_PERCENT must be at most 100');
+  }
   const storageDir = path.resolve(rootDir, read('STORAGE_DIR', './storage'));
   const nodeEnv = read('NODE_ENV', 'development');
   const ytDlpPathOverride = read('YT_DLP_PATH');
@@ -61,6 +68,7 @@ function loadEnv(overrides = {}) {
     tempDir: path.join(storageDir, 'tmp'),
     maxStorageMb,
     maxStorageBytes: Math.floor(maxStorageMb * 1024 * 1024),
+    storageCleanupThresholdPercent,
     cacheTtlMinutes: positiveNumber(read('CACHE_TTL_MINUTES'), 'CACHE_TTL_MINUTES'),
     cacheMetadataItems: positiveInteger(read('CACHE_METADATA_ITEMS', 500), 'CACHE_METADATA_ITEMS'),
     cacheCoverItems: positiveInteger(read('CACHE_COVER_ITEMS', 100), 'CACHE_COVER_ITEMS'),
