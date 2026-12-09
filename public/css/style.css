@@ -595,10 +595,6 @@ img { display: block; }
   transition: background var(--transition);
 }
 .song-card:hover { background: var(--surface-hover); }
-.song-card.is-downloaded { background: #f7f7f7; color: #111; }
-.song-card.is-downloaded .song-title,
-.song-card.is-downloaded .song-artist,
-.song-card.is-downloaded .song-album { color: #111; }
 .song-cover {
   width: 100%;
   aspect-ratio: 1;
@@ -644,8 +640,9 @@ img { display: block; }
   padding: 6px 10px;
   font-size: 11px;
 }
-.download-button.downloaded { background: #e8e8e8; color: #111; }
-.download-button.downloading { background: #2d3a31; color: var(--green); }
+.play-button.downloading { background: #2d3a31; color: var(--green); }
+.play-button.download-failed { background: #b3263c; color: #fff; }
+.play-button.download-failed:hover { background: #941f32; }
 .download-progress { position: absolute; left: 12px; right: 12px; bottom: 54px; height: 3px; }
 .song-progress { height: 3px; border-radius: 3px; background: #3a3a3a; overflow: hidden; }
 .song-progress-fill { height: 100%; background: var(--green); transition: width 150ms ease; }

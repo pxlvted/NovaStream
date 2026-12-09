@@ -31,7 +31,32 @@ const downloads = createDownloadManager({
 });
 
 search = initSearch({
-  onDownload: (song, ui) => downloads.start(song, ui),
+  onPlay: (song, ui) => {
+    if (song.downloaded && song.songId) {
+      return player.play({
+        id: song.songId,
+        title: song.songName,
+        artist: song.artist,
+        album: song.album,
+        durationSeconds: song.durationSeconds,
+        coverUrl: song.coverUrl || song.albumCoverUrl,
+        status: 'completed',
+      });
+    }
+    return downloads.start(song, {
+      ...ui,
+      onComplete: (job) => player.play({
+        id: job.songId,
+        title: job.song?.title || song.songName,
+        artist: job.song?.artist || song.artist,
+        album: job.song?.album || song.album,
+        durationSeconds: job.song?.durationSeconds || song.durationSeconds,
+        coverUrl: job.song?.coverUrl || song.albumCoverUrl,
+        status: 'completed',
+      }),
+    });
+  },
+  onTrackDownload: (downloadId, ui) => downloads.track(downloadId, ui),
   onMore: (song, button) => showTrackMenu(button, song),
 });
 

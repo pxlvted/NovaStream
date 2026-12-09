@@ -9,19 +9,26 @@ export function createDownloadManager({ onChange, onProgress }) {
     const fill = card?.querySelector('.song-progress-fill');
     if (fill) fill.style.width = `${Math.max(2, job.progress || 0)}%`;
     button.classList.toggle('downloading', job.status === 'downloading');
+    button.classList.toggle('download-failed', ['failed', 'unavailable'].includes(job.status));
     if (job.status === 'downloading') {
       button.disabled = true;
       button.textContent = `Downloading… ${Math.round(job.progress || 0)}%`;
+      if (ui.onComplete) button.setAttribute('aria-label', `Downloading ${job.song?.title || 'song'}`);
       card?.querySelector('.download-progress')?.removeAttribute('hidden');
     } else if (job.status === 'completed') {
       button.classList.remove('downloading');
-      button.classList.add('downloaded');
+      if (ui.onComplete) {
+        button.classList.remove('button-secondary');
+        button.classList.add('button-primary');
+      }
       button.disabled = true;
-      button.textContent = 'Downloaded ✓';
+      button.textContent = ui.onComplete ? '▶' : 'Downloaded ✓';
+      if (ui.onComplete) button.setAttribute('aria-label', `Play ${job.song?.title || 'song'}`);
     } else {
       button.disabled = false;
       button.classList.remove('downloading');
-      button.textContent = 'Retry download';
+      button.textContent = ui.onComplete ? 'Retry' : 'Retry download';
+      if (ui.onComplete) button.setAttribute('aria-label', `Retry download for ${job.song?.title || 'song'}`);
     }
   }
 
@@ -38,8 +45,11 @@ export function createDownloadManager({ onChange, onProgress }) {
       } else {
         active.delete(downloadId);
         if (job.status === 'completed') showToast(`“${job.song.title}” is ready to play.`, 'success');
-        else showToast(job.message || 'This song could not be downloaded.');
+        else showToast(entry.ui?.onComplete
+          ? 'Download failed, the song is not available at the moment'
+          : job.message || 'This song could not be downloaded.');
         await onChange?.(job);
+        if (job.status === 'completed') await entry.ui?.onComplete?.(job);
       }
     } catch (error) {
       if (!active.has(downloadId)) return;
@@ -61,7 +71,9 @@ export function createDownloadManager({ onChange, onProgress }) {
     async start(song, ui = null) {
       if (ui?.button) {
         ui.button.disabled = true;
-        ui.button.textContent = 'Starting…';
+        ui.button.classList.remove('download-failed');
+        ui.button.textContent = ui.onComplete ? 'Downloading…' : 'Starting…';
+        if (ui.onComplete) ui.button.setAttribute('aria-label', `Downloading ${song.songName || song.title}`);
       }
       try {
         const job = await api('/download', {
@@ -80,6 +92,7 @@ export function createDownloadManager({ onChange, onProgress }) {
           updateUi(job, ui);
           showToast(`“${song.songName || song.title}” is already in your library.`, 'success');
           await onChange?.(job);
+          await ui?.onComplete?.(job);
         } else {
           updateUi(job, ui);
           track(job.downloadId, ui);
@@ -88,9 +101,14 @@ export function createDownloadManager({ onChange, onProgress }) {
       } catch (error) {
         if (ui?.button) {
           ui.button.disabled = false;
-          ui.button.textContent = 'Retry download';
+          ui.button.classList.remove('downloading');
+          ui.button.classList.toggle('download-failed', Boolean(ui.onComplete));
+          ui.button.textContent = ui.onComplete ? 'Retry' : 'Retry download';
+          if (ui.onComplete) {
+            ui.button.setAttribute('aria-label', `Retry download for ${song.songName || song.title}`);
+          }
         }
-        showToast(error.message);
+        showToast(ui?.onComplete ? 'Download failed, the song is not available at the moment' : error.message);
         throw error;
       }
     },
