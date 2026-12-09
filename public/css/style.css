@@ -6,9 +6,9 @@
   --surface-hover: light-dark(#e9e7e5, #282828);
   --text: light-dark(#211e1c, #fff);
   --muted: light-dark(#605b57, #b3b3b3);
-  --red: light-dark(#ce1234, #ff526b);
-  --red-hover: light-dark(#b50932, #ff8899);
-  --danger: #8f3a3e;
+  --red: light-dark(#d00000, #ff1f1f);
+  --red-hover: light-dark(#a80000, #ff4a4a);
+  --danger: #b00000;
   --sidebar-width: 240px;
   --player-height: 90px;
   --topbar-height: 64px;
@@ -222,8 +222,8 @@ img { display: block; }
   margin: 0 0 12px;
   border-radius: 6px;
   padding: 10px 12px;
-  background: light-dark(#ffe4e8, #3a171b);
-  color: light-dark(#8e2336, #ff9ba8);
+  background: light-dark(#ffe0e0, #3a1010);
+  color: light-dark(#8f0000, #ff7777);
   font-size: 12px;
 }
 .privacy-note { margin: 16px 0 0; text-align: center; color: var(--muted); font-size: 11px; }
@@ -608,14 +608,14 @@ img { display: block; }
 .artist-initials {
   display: grid;
   place-items: center;
-  background: linear-gradient(145deg, #79374b, #311926);
-  color: #ffe1e7;
+  background: linear-gradient(145deg, #a60000, #3d0808);
+  color: #ffe0e0;
   font-weight: 700;
   font-size: clamp(26px, 4vw, 52px);
 }
 .catalog-header:has(.artist-portrait) {
   padding-inline: clamp(12px, 2vw, 32px);
-  background: linear-gradient(145deg, light-dark(#efdadb, #3a2229), var(--bg) 82%);
+  background: linear-gradient(145deg, light-dark(#f0d0d0, #3a1414), var(--bg) 82%);
   border-radius: 8px;
 }
 .catalog-meta { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
@@ -906,7 +906,7 @@ img { display: block; }
 #queue-button:hover { background: var(--surface-hover); color: var(--text); }
 .heart-glyph { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 #player-favorite-button[aria-pressed="true"],
-#queue-button[aria-expanded="true"] { background: light-dark(#f6dedd, #3d2828); color: var(--red-hover); }
+#queue-button[aria-expanded="true"] { background: light-dark(#f4cccc, #3d1515); color: var(--red-hover); }
 #player-favorite-button[aria-pressed="true"] .heart-glyph { fill: currentColor; }
 .skip-button {
   width: 44px;
@@ -929,7 +929,7 @@ img { display: block; }
 }
 .skip-button:enabled:active {
   border-color: var(--red-hover);
-  background: light-dark(#f6dedd, #3d2828);
+  background: light-dark(#f4cccc, #3d1515);
   color: var(--text);
 }
 .skip-button:focus-visible { outline-color: var(--red-hover); }
