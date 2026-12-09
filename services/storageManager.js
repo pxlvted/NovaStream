@@ -33,18 +33,29 @@ class StorageManager {
   async directoryUsage(directory) {
     let bytes = 0;
     let fileCount = 0;
-    let entries = [];
-    try {
-      entries = await fs.readdir(directory, { withFileTypes: true });
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
+    const directories = [directory];
 
-    for (const entry of entries) {
-      if (!entry.isFile() || entry.name === '.gitkeep') continue;
-      const stat = await fs.stat(path.join(directory, entry.name));
-      bytes += stat.size;
-      fileCount += 1;
+    while (directories.length) {
+      const currentDirectory = directories.pop();
+      let entries = [];
+      try {
+        entries = await fs.readdir(currentDirectory, { withFileTypes: true });
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        continue;
+      }
+
+      for (const entry of entries) {
+        if (entry.name === '.gitkeep') continue;
+        const entryPath = path.join(currentDirectory, entry.name);
+        if (entry.isDirectory()) {
+          directories.push(entryPath);
+        } else if (entry.isFile()) {
+          const stat = await fs.stat(entryPath);
+          bytes += stat.size;
+          fileCount += 1;
+        }
+      }
     }
     return { bytes, fileCount };
   }
@@ -122,6 +133,7 @@ class StorageManager {
         if (error.code !== 'ENOENT') throw error;
       }
 
+      await fs.mkdir(path.dirname(audioDestination), { recursive: true });
       await fs.rename(audioTempPath, audioDestination);
       audioCreated = true;
       if (cover && !coverExists) {

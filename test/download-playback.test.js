@@ -30,6 +30,7 @@ test('download saves audio and cover, deduplicates globally, and streams byte ra
   const stored = context.db.prepare('SELECT * FROM songs WHERE id = ?').get(started.body.songId);
   assert.equal(stored.status, 'completed');
   assert.equal(stored.file_size_bytes, 2048);
+  assert.match(stored.file_path, /storage[\\/]audio[\\/]Local-Artist[\\/]Local-Album[\\/]Local-Song\.mp3$/);
   assert.ok(fs.existsSync(stored.file_path));
   assert.ok(fs.existsSync(stored.cover_path));
   assert.equal(fs.statSync(stored.cover_path).size, 128);

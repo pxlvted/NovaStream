@@ -11,6 +11,16 @@ const baseSong = {
   albumCoverUrl: null, durationSeconds: 120, source: 'deezer',
 };
 
+test('storage directories are created automatically when the app starts', async (t) => {
+  const context = await createTestContext();
+  t.after(() => context.cleanup());
+
+  for (const directory of [context.config.audioDir, context.config.coversDir, context.config.tempDir]) {
+    assert.ok(fs.existsSync(directory));
+    assert.ok(fs.statSync(directory).isDirectory());
+  }
+});
+
 test('LRU cache evicts the least recently used item and prunes stale entries', () => {
   const cache = new LruCache(2);
   cache.set('a', 1);

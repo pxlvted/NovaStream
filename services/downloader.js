@@ -5,8 +5,8 @@ const path = require('node:path');
 const { addLog, toSqlDate } = require('../db/database');
 const { HttpError } = require('./httpError');
 
-function sanitizeFilename(value) {
-  return String(value).normalize('NFKD').replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').slice(0, 80) || 'song';
+function sanitizeFilename(value, fallback = 'song') {
+  return String(value ?? '').normalize('NFKD').replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').slice(0, 80) || fallback;
 }
 
 class Downloader {
@@ -128,8 +128,21 @@ class Downloader {
       }
 
       this.updateProgress(songId, 95, 'Saving to library…');
-      const safeId = sanitizeFilename(`${songId}-${song.external_id || 'track'}`);
-      const audioDestination = path.join(this.config.audioDir, `${safeId}.mp3`);
+      const artistDirectory = sanitizeFilename(enriched.artist, 'artist');
+      const albumDirectory = sanitizeFilename(enriched.album, 'album');
+      const songFilename = sanitizeFilename(enriched.songName);
+      let audioDestination = path.join(this.config.audioDir, artistDirectory, albumDirectory, `${songFilename}.mp3`);
+      try {
+        await fs.access(audioDestination);
+        audioDestination = path.join(
+          this.config.audioDir,
+          artistDirectory,
+          albumDirectory,
+          `${songFilename}-${songId}.mp3`,
+        );
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
       const committed = await this.storage.commitDownload({ audioTempPath: tempPath, audioDestination, cover });
       const now = toSqlDate();
       const filePath = audioDestination;

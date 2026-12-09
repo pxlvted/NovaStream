@@ -13,3 +13,5 @@ storage/tmp/*
 storage/tools/
 coverage/
 .DS_Store
+storage/
+logs/

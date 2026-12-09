@@ -28,7 +28,8 @@ For `NODE_ENV=production`, serve the app through HTTPS (for example, behind a TL
 
 - Username/password registration and login with bcrypt hashing and server-side sessions (SQLite-backed).
 - Debounced search across Deezer → iTunes (and optional Spotify preferred).
-- Download jobs with progress polling; audio saved to `storage/audio/`, covers to `storage/covers/`.
+- Download jobs with progress polling; audio saved to `storage/audio/artist/album/songname.mp3`, covers to `storage/covers/`.
+- The `storage/audio/`, `storage/covers/`, and `storage/tmp/` directories are created automatically on startup.
 - Storage cap enforcement (`MAX_STORAGE_MB`) across audio + covers; 507 returned when exceeded.
 - In-memory LRU caches for metadata and covers; near-cap eviction.
 - TTL cleanup of stale songs, covers, and sessions (hourly and via `POST /storage/cleanup`).
