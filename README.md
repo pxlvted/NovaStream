@@ -1,0 +1,75 @@
+# NovaStream
+
+Self-hosted, Spotify-inspired music streaming with local audio downloads, global LRU caching, and storage/TTL management.
+
+## Prerequisites
+
+- Node.js ≥ 20
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) on PATH, or set `YT_DLP_PATH` / `FFMPEG_PATH` in `.env`.
+- Optional: a Spotify Web API bearer token in `SPOTIFY_API_KEY` for preferred metadata.
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env   # edit values as needed
+npm start
+```
+
+The server listens on all IPv4 interfaces. On the host, open `http://localhost:3000` (or the configured `PORT`). To connect from another computer on the same LAN, open the `LAN access` address printed at startup, such as `http://192.168.1.25:3000`.
+
+If the other computer cannot connect, allow inbound TCP traffic for the configured port in Windows Defender Firewall on the **Private** network profile. Keep both computers on the same LAN, and do not forward this port on your router for public internet access.
+
+For `NODE_ENV=production`, serve the app through HTTPS (for example, behind a TLS-terminating reverse proxy). Production security headers upgrade insecure resource requests to HTTPS.
+
+## Features
+
+- Username/password registration and login with bcrypt hashing and server-side sessions (SQLite-backed).
+- Debounced search across Deezer → iTunes (and optional Spotify preferred).
+- Download jobs with progress polling; audio saved to `storage/audio/`, covers to `storage/covers/`.
+- Storage cap enforcement (`MAX_STORAGE_MB`) across audio + covers; 507 returned when exceeded.
+- In-memory LRU caches for metadata and covers; near-cap eviction.
+- TTL cleanup of stale songs, covers, and sessions (hourly and via `POST /storage/cleanup`).
+- HTML5 audio player with range streaming, seek, volume, and mobile-responsive custom CSS.
+- Personalized home recommendations based on playlist artists and recently played songs, with a bounded per-user listening history.
+- Private user playlists with sidebar navigation, track add/remove actions, playlist deletion, double-click inline editing for regular playlist names and descriptions, and custom image uploads. Favorites keeps its fixed name, description, and `/images/favorites.jpg` artwork.
+- The player’s heart button toggles the current track in a per-user Favorites playlist.
+- Generated, metadata-based square cover art when a track or playlist has no usable artwork.
+- Helmet security headers, optional CORS, rate-limited login/search, consistent JSON errors.
+
+## API
+
+| Method | Endpoint | Auth |
+|--------|----------|------|
+| POST | `/auth/register` | No |
+| POST | `/auth/login` | No |
+| POST | `/auth/logout` | Yes |
+| GET | `/auth/me` | Yes |
+| GET | `/search?q=...` | Yes |
+| POST | `/download` | Yes |
+| GET | `/download/status/:id` | Yes |
+| GET | `/songs` | Yes |
+| POST | `/history/:songId` | Yes |
+| GET | `/search/recommendations` | Yes |
+| GET | `/playlists` | Yes |
+| POST | `/playlists` | Yes |
+| PATCH | `/playlists/:playlistId` | Yes |
+| PUT | `/playlists/:playlistId/cover` | Yes |
+| GET | `/playlists/:playlistId` | Yes |
+| GET | `/playlists/:playlistId/cover` | Yes |
+| POST | `/playlists/:playlistId/tracks` | Yes |
+| DELETE | `/playlists/:playlistId/tracks/:trackId` | Yes |
+| DELETE | `/playlists/:playlistId` | Yes |
+| GET | `/stream/:fileId` | Yes |
+| GET | `/covers/:songId` | Yes |
+| GET | `/storage/stats` | Yes |
+| POST | `/storage/cleanup` | Yes |
+| GET | `/health` | No |
+
+## Tests
+
+```bash
+npm test
+```
+
+Tests use mocked providers and an injectable download runner; no external network or media tools are required for the suite.

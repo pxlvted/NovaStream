@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e0c">
+  <meta name="description" content="NovaStream — your self-hosted music library.">
+  <title>NovaStream</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <main id="auth-view" class="auth-shell">
+    <section class="auth-hero" aria-labelledby="hero-title">
+      <a class="brand brand-large" href="/" aria-label="NovaStream home">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span>NovaStream</span>
+      </a>
+      <div class="hero-copy">
+        <p class="eyebrow">Your personal listening universe</p>
+        <h1 id="hero-title">Your music.<br><span>Your server.</span></h1>
+        <p>Discover new sounds, build a local library, and take your collection wherever you listen.</p>
+      </div>
+      <ul class="feature-list" aria-label="Features">
+        <li><span aria-hidden="true">✓</span> Free music discovery</li>
+        <li><span aria-hidden="true">✓</span> Self-hosted audio</li>
+        <li><span aria-hidden="true">✓</span> No subscriptions. Just music.</li>
+      </ul>
+    </section>
+
+    <section class="auth-panel" aria-label="Account access">
+      <div class="auth-card">
+        <p class="eyebrow">Welcome</p>
+        <h2 id="auth-heading">Good to see you</h2>
+        <p id="auth-subtitle" class="muted">Log in to continue to your library.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button id="login-tab" class="auth-tab active" type="button" role="tab" aria-selected="true" aria-controls="login-form">Log in</button>
+          <button id="register-tab" class="auth-tab" type="button" role="tab" aria-selected="false" aria-controls="register-form">Create account</button>
+        </div>
+        <p id="auth-error" class="form-error" role="alert" hidden></p>
+
+        <form id="login-form" class="auth-form">
+          <label for="login-username">Username</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" minlength="3" maxlength="32" required placeholder="Your username">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="72" required placeholder="Your password">
+          <button class="button button-primary button-full" type="submit">Log in</button>
+        </form>
+
+        <form id="register-form" class="auth-form" hidden>
+          <label for="register-username">Choose a username</label>
+          <input id="register-username" name="username" type="text" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" required placeholder="3–32 characters">
+          <label for="register-password">Choose a password</label>
+          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required placeholder="At least 8 characters">
+          <p class="field-hint">Use 8 or more characters. A unique passphrase is best.</p>
+          <button class="button button-primary button-full" type="submit">Create my account</button>
+        </form>
+        <p class="privacy-note"><span aria-hidden="true">▣</span> Your credentials stay on this server.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-view" class="app-shell" hidden>
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="/" aria-label="NovaStream home">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span>NovaStream</span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-button active" type="button" data-view="home"><span class="nav-icon" aria-hidden="true">⌂</span><span>Home</span></button>
+        <button id="search-nav" class="nav-button" type="button" data-view="search"><span class="nav-icon" aria-hidden="true">⌕</span><span>Search</span></button>
+      </nav>
+      <div class="sidebar-divider"></div>
+      <section class="sidebar-library" aria-labelledby="sidebar-library-title">
+        <div class="sidebar-section-heading">
+          <h2 id="sidebar-library-title">Your Library</h2>
+          <button id="create-playlist-button" type="button" class="icon-button" aria-label="Create playlist" title="Create playlist">+</button>
+        </div>
+        <div id="sidebar-library" class="sidebar-library-list"></div>
+      </section>
+    </aside>
+
+    <div class="app-body">
+      <header class="topbar">
+        <div class="history-buttons" aria-label="Page history">
+          <button id="history-back" type="button" class="circle-button" aria-label="Go back">‹</button>
+          <button id="history-forward" type="button" class="circle-button" aria-label="Go forward">›</button>
+        </div>
+        <div class="topbar-actions">
+          <div class="user-menu">
+            <span id="user-avatar" class="avatar" aria-hidden="true">N</span>
+            <span id="username-display" class="username-display"></span>
+            <button id="account-menu-button" class="profile-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="account-dropdown">⌄</button>
+            <div id="account-dropdown" class="account-dropdown" hidden>
+              <button id="logout-button" class="account-dropdown-item" type="button">Log out</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-content">
+      <section id="home-view" class="page-view" aria-labelledby="home-title">
+        <div class="home-heading">
+          <p class="eyebrow" id="day-greeting">Good evening</p>
+          <h1 id="home-title">Made for listening</h1>
+        </div>
+        <div class="recent-grid" id="recent-grid"></div>
+        <section class="content-section" aria-labelledby="recommend-heading">
+          <div class="section-heading-row">
+            <h2 id="recommend-heading">Discover something new</h2>
+            <button type="button" class="show-all" data-view="search">Show all</button>
+          </div>
+          <p id="discovery-caption" class="discovery-caption"></p>
+          <div class="discovery-grid" id="discovery-grid">
+            <article class="content-card placeholder-card" data-view="search">
+              <div class="card-art">
+                <span aria-hidden="true">♫</span>
+              </div>
+              <h3>Search Music</h3>
+              <p>Find a track, artist, or album</p>
+            </article>
+          </div>
+        </section>
+      </section>
+
+      <section id="search-view" class="page-view" aria-labelledby="search-title">
+        <div class="page-heading">
+          <p class="eyebrow">Explore the airwaves</p>
+          <h1 id="search-title">Find your next favorite.</h1>
+          <p class="muted">Search millions of tracks and save the ones you love.</p>
+        </div>
+        <form id="search-form" class="search-form" role="search">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <label class="sr-only" for="search-input">Search songs or artists</label>
+          <input id="search-input" type="search" minlength="2" maxlength="100" autocomplete="off" placeholder="Search songs, artists, or albums…">
+          <button class="button button-primary" type="submit">Search</button>
+        </form>
+        <div class="section-meta">
+          <h2 id="results-heading">Search results</h2>
+          <span id="search-status" class="muted" role="status"></span>
+        </div>
+        <div id="search-results" class="results-grid" aria-live="polite"></div>
+        <div id="search-empty" class="empty-state">
+          <span class="empty-icon" aria-hidden="true">♫</span>
+          <h3>What are you in the mood for?</h3>
+          <p>Search for an artist, song, or album to start exploring.</p>
+        </div>
+      </section>
+
+      <section id="playlist-view" class="page-view" aria-labelledby="playlist-title" hidden>
+        <input id="playlist-cover-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <header class="playlist-header">
+          <div id="playlist-cover" class="playlist-cover" aria-hidden="true">♫</div>
+          <div class="playlist-heading">
+            <p class="playlist-type">Your playlist</p>
+            <h1 id="playlist-title" tabindex="0" title="Double-click to edit playlist name" aria-label="Playlist name. Double-click to edit.">Playlist</h1>
+            <p class="playlist-description" id="playlist-description" tabindex="0" title="Double-click to edit playlist description">Your collection of saved tracks.</p>
+            <p class="playlist-owner"><span id="playlist-owner">NovaStream</span><span aria-hidden="true"> · </span><span id="playlist-track-count">0 songs</span></p>
+          </div>
+        </header>
+        <div class="playlist-toolbar">
+          <button id="playlist-play-button" class="play-button large-play" type="button" aria-label="Play playlist" disabled>▶</button>
+          <button id="playlist-shuffle-button" class="toolbar-icon-button playlist-mode-button" type="button" aria-label="Shuffle playlist" title="Shuffle playlist" aria-pressed="false" disabled>↝</button>
+          <button id="playlist-repeat-button" class="toolbar-icon-button playlist-mode-button" type="button" aria-label="Repeat playlist" title="Repeat playlist" aria-pressed="false" disabled>↻</button>
+          <button id="playlist-delete-button" class="toolbar-icon-button" type="button" aria-label="Delete playlist" title="Delete playlist">•••</button>
+        </div>
+        <div class="track-list-heading" aria-hidden="true">
+          <span>#</span><span>Title</span><span>Album</span><span>Date added</span><span>Duration</span><span></span>
+        </div>
+        <div id="playlist-tracks" class="playlist-track-list"></div>
+        <div id="playlist-empty" class="empty-state" hidden>
+          <span class="empty-icon" aria-hidden="true">♫</span>
+          <h3>Let’s find something for this playlist</h3>
+          <p>Use the three-dot menu on a track to add it here.</p>
+          <button id="playlist-search-button" class="button button-secondary" type="button">Find music</button>
+        </div>
+      </section>
+    </main>
+    </div>
+    <dialog id="create-playlist-dialog" class="app-dialog">
+      <form id="create-playlist-form">
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        <p class="eyebrow">Your collection</p>
+        <h2>Create a playlist</h2>
+        <p class="muted">Give your playlist a name to get started.</p>
+        <label for="playlist-name">Playlist name</label>
+        <input id="playlist-name" name="name" type="text" maxlength="60" required placeholder="My playlist">
+        <p id="playlist-create-error" class="form-error" hidden></p>
+        <button class="button button-primary button-full" type="submit">Create</button>
+      </form>
+    </dialog>
+    <dialog id="add-to-playlist-dialog" class="app-dialog playlist-picker-dialog">
+      <div class="playlist-picker">
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        <p class="eyebrow">Save this track</p>
+        <h2>Add to playlist</h2>
+        <div id="playlist-picker-list" class="playlist-picker-list"></div>
+        <button id="picker-create-playlist" class="button button-secondary button-full" type="button">＋ Create playlist</button>
+      </div>
+    </dialog>
+    <div id="track-context-menu" class="track-context-menu" role="menu" hidden>
+      <button id="track-context-add" type="button" role="menuitem">Add to playlist</button>
+    </div>
+
+    <footer id="player" class="player" aria-label="Audio player">
+      <audio id="audio" preload="metadata"></audio>
+      <div class="player-track">
+        <div id="player-cover" class="player-cover" aria-hidden="true">♫</div>
+        <div class="player-track-copy">
+          <strong id="player-title">Nothing playing</strong>
+          <span id="player-artist">Choose a song from your library</span>
+        </div>
+        <button id="player-favorite-button" class="player-icon-button" type="button" aria-label="Add to Favorites" aria-pressed="false" disabled>♡</button>
+        <button id="player-more-button" class="player-icon-button" type="button" aria-label="More options">•••</button>
+      </div>
+      <div class="player-center">
+        <div class="player-controls">
+          <button id="previous-track-button" class="control-button" type="button" aria-label="Previous" disabled>|‹</button>
+          <button id="play-button" class="play-button" type="button" aria-label="Play" disabled>▶</button>
+          <button id="next-track-button" class="control-button" type="button" aria-label="Next" disabled>›|</button>
+        </div>
+        <div class="player-timeline">
+          <span id="current-time">0:00</span>
+          <label class="sr-only" for="seek-slider">Seek</label>
+          <input id="seek-slider" type="range" min="0" max="1000" value="0" disabled>
+          <span id="duration">0:00</span>
+        </div>
+      </div>
+      <div class="volume-control">
+        <button id="queue-button" class="control-button" type="button" aria-label="Open queue" aria-expanded="false" aria-controls="queue-sidebar">≡</button>
+        <button class="control-button" type="button" aria-label="Device">▣</button>
+        <span class="volume-icon" aria-hidden="true">◖</span>
+        <label class="sr-only" for="volume-slider">Volume</label>
+        <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.8">
+      </div>
+    </footer>
+    <aside id="queue-sidebar" class="queue-sidebar" aria-labelledby="queue-title" hidden>
+      <header class="queue-sidebar-header">
+        <div>
+          <h2 id="queue-title">Queue</h2>
+          <span id="queue-count" class="muted">0 tracks</span>
+        </div>
+        <button id="queue-close-button" class="toolbar-icon-button" type="button" aria-label="Close queue">×</button>
+      </header>
+      <p id="queue-empty" class="queue-empty">Your queue is empty. Play or shuffle a playlist to add tracks.</p>
+      <ol id="queue-list" class="queue-list" aria-label="Playback queue"></ol>
+    </aside>
+  </div>
+</body>
+</html>

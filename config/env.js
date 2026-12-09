@@ -1,0 +1,72 @@
+const path = require('node:path');
+const dotenv = require('dotenv');
+
+function positiveNumber(value, name) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) {
+    throw new Error(`${name} must be a positive number`);
+  }
+  return number;
+}
+
+function positiveInteger(value, name) {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number <= 0) {
+    throw new Error(`${name} must be a positive integer`);
+  }
+  return number;
+}
+
+function loadEnv(overrides = {}) {
+  const rootDir = overrides.rootDir || process.cwd();
+  dotenv.config({ path: path.join(rootDir, '.env'), quiet: true });
+
+  const read = (name, fallback) => {
+    const value = overrides[name] ?? process.env[name] ?? fallback;
+    return typeof value === 'string' ? value.trim() : value;
+  };
+
+  const required = ['PORT', 'SESSION_SECRET', 'DB_PATH', 'MAX_STORAGE_MB', 'CACHE_TTL_MINUTES'];
+  const missing = required.filter((name) => read(name) === undefined || read(name) === '');
+  if (missing.length) {
+    throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+  }
+
+  const sessionSecret = String(read('SESSION_SECRET'));
+  if (sessionSecret.length < 32) {
+    throw new Error('SESSION_SECRET must contain at least 32 characters');
+  }
+
+  const port = Number(read('PORT'));
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error('PORT must be an integer between 0 and 65535');
+  }
+
+  const maxStorageMb = positiveNumber(read('MAX_STORAGE_MB'), 'MAX_STORAGE_MB');
+  const storageDir = path.resolve(rootDir, read('STORAGE_DIR', './storage'));
+  const nodeEnv = read('NODE_ENV', 'development');
+
+  return Object.freeze({
+    rootDir,
+    port,
+    sessionSecret,
+    dbPath: path.resolve(rootDir, read('DB_PATH')),
+    storageDir,
+    audioDir: path.join(storageDir, 'audio'),
+    coversDir: path.join(storageDir, 'covers'),
+    tempDir: path.join(storageDir, 'tmp'),
+    maxStorageMb,
+    maxStorageBytes: Math.floor(maxStorageMb * 1024 * 1024),
+    cacheTtlMinutes: positiveNumber(read('CACHE_TTL_MINUTES'), 'CACHE_TTL_MINUTES'),
+    cacheMetadataItems: positiveInteger(read('CACHE_METADATA_ITEMS', 500), 'CACHE_METADATA_ITEMS'),
+    cacheCoverItems: positiveInteger(read('CACHE_COVER_ITEMS', 100), 'CACHE_COVER_ITEMS'),
+    spotifyApiKey: read('SPOTIFY_API_KEY') || null,
+    ytDlpPath: read('YT_DLP_PATH', 'yt-dlp'),
+    ffmpegPath: read('FFMPEG_PATH') || null,
+    downloadTimeoutMs: positiveInteger(read('DOWNLOAD_TIMEOUT_MS', 300000), 'DOWNLOAD_TIMEOUT_MS'),
+    nodeEnv,
+    corsOrigin: read('CORS_ORIGIN') || null,
+  });
+}
+
+module.exports = { loadEnv };

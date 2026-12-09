@@ -1,0 +1,194 @@
+import { formatDuration, makeCover, showToast } from './utils.js';
+
+export function createPlayer({ onSongChange, onListen, onQueueChange } = {}) {
+  const audio = document.getElementById('audio');
+  const playButton = document.getElementById('play-button');
+  const previousButton = document.getElementById('previous-track-button');
+  const nextButton = document.getElementById('next-track-button');
+  const seek = document.getElementById('seek-slider');
+  const volume = document.getElementById('volume-slider');
+  let currentSong = null;
+  let queue = [];
+  let queueIndex = -1;
+  let repeatQueue = false;
+  let seeking = false;
+
+  function notifyQueueChange() {
+    previousButton.disabled = queueIndex < 0;
+    nextButton.disabled = queueIndex < 0 || (queueIndex >= queue.length - 1 && !repeatQueue);
+    onQueueChange?.([...queue], queueIndex);
+  }
+
+  async function startSong(song) {
+    if (song.status !== 'completed') {
+      showToast('This track has not finished downloading.');
+      return;
+    }
+    currentSong = song;
+    onSongChange?.(currentSong);
+    document.getElementById('player-title').textContent = song.title;
+    document.getElementById('player-artist').textContent = song.artist;
+    const cover = makeCover(song.coverUrl, song.title, 'player-cover', song.artist);
+    cover.id = 'player-cover';
+    document.getElementById('player-cover').replaceWith(cover);
+    document.getElementById('current-time').textContent = '0:00';
+    document.getElementById('duration').textContent = formatDuration(song.durationSeconds);
+    seek.value = '0';
+    seek.disabled = true;
+    playButton.disabled = false;
+    audio.src = `/stream/${song.id}`;
+    audio.load();
+    try { await audio.play(); } catch (error) {
+      if (error.name !== 'NotAllowedError') showToast(`Playback failed: ${error.message}`);
+    }
+  }
+
+  async function skipNext() {
+    if (!queue.length || queueIndex < 0) return;
+    if (queueIndex < queue.length - 1) {
+      queueIndex += 1;
+    } else if (repeatQueue) {
+      queueIndex = 0;
+    } else {
+      return;
+    }
+    notifyQueueChange();
+    await startSong(queue[queueIndex]);
+  }
+
+  async function skipPrevious() {
+    if (!currentSong || queueIndex < 0) return;
+    if (audio.currentTime > 3) {
+      audio.currentTime = 0;
+      seek.value = '0';
+      document.getElementById('current-time').textContent = '0:00';
+      return;
+    }
+    if (queueIndex > 0) {
+      queueIndex -= 1;
+    } else if (repeatQueue && queue.length > 1) {
+      queueIndex = queue.length - 1;
+    } else {
+      audio.currentTime = 0;
+      seek.value = '0';
+      document.getElementById('current-time').textContent = '0:00';
+      return;
+    }
+    notifyQueueChange();
+    await startSong(queue[queueIndex]);
+  }
+
+  audio.volume = Number(volume.value);
+  audio.addEventListener('play', () => {
+    playButton.textContent = '❚❚';
+    playButton.classList.add('playing');
+    playButton.setAttribute('aria-label', 'Pause');
+    onListen?.(currentSong);
+  });
+  audio.addEventListener('pause', () => {
+    playButton.textContent = '▶';
+    playButton.classList.remove('playing');
+    playButton.setAttribute('aria-label', 'Play');
+  });
+  audio.addEventListener('loadedmetadata', () => {
+    document.getElementById('duration').textContent = formatDuration(audio.duration || currentSong?.durationSeconds);
+    seek.disabled = false;
+  });
+  audio.addEventListener('timeupdate', () => {
+    document.getElementById('current-time').textContent = formatDuration(audio.currentTime);
+    if (!seeking && Number.isFinite(audio.duration) && audio.duration > 0) {
+      seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+    }
+  });
+  audio.addEventListener('error', () => {
+    if (!currentSong) return;
+    showToast(`Could not play “${currentSong.title}”. The file may be missing or unavailable.`);
+    playButton.disabled = true;
+  });
+  audio.addEventListener('ended', async () => {
+    seek.value = '0';
+    const nextIndex = queueIndex + 1;
+    if (nextIndex < queue.length) {
+      queueIndex = nextIndex;
+      notifyQueueChange();
+      await startSong(queue[queueIndex]);
+    } else if (queue.length && repeatQueue) {
+      queueIndex = 0;
+      notifyQueueChange();
+      await startSong(queue[queueIndex]);
+    } else {
+      queue = [];
+      queueIndex = -1;
+      notifyQueueChange();
+    }
+  });
+
+  playButton.addEventListener('click', async () => {
+    if (!currentSong) return;
+    if (audio.paused) {
+      try { await audio.play(); } catch (error) { showToast(`Playback failed: ${error.message}`); }
+    } else {
+      audio.pause();
+    }
+  });
+  previousButton.addEventListener('click', skipPrevious);
+  nextButton.addEventListener('click', skipNext);
+  seek.addEventListener('pointerdown', () => { seeking = true; });
+  seek.addEventListener('change', () => {
+    if (Number.isFinite(audio.duration)) audio.currentTime = (Number(seek.value) / 1000) * audio.duration;
+    seeking = false;
+  });
+  volume.addEventListener('input', () => { audio.volume = Number(volume.value); });
+
+  return {
+    getCurrentSong() {
+      return currentSong;
+    },
+    async play(song) {
+      queue = [song];
+      queueIndex = 0;
+      repeatQueue = false;
+      notifyQueueChange();
+      await startSong(song);
+    },
+    async playQueue(songs, { startIndex = 0, shuffle = false, repeat = false } = {}) {
+      queue = [...songs];
+      if (shuffle) {
+        for (let index = queue.length - 1; index > 0; index -= 1) {
+          const randomIndex = Math.floor(Math.random() * (index + 1));
+          [queue[index], queue[randomIndex]] = [queue[randomIndex], queue[index]];
+        }
+      }
+      queueIndex = queue.length ? (shuffle ? 0 : Math.max(0, Math.min(startIndex, queue.length - 1))) : -1;
+      repeatQueue = repeat;
+      notifyQueueChange();
+      if (queueIndex >= 0) await startSong(queue[queueIndex]);
+    },
+    async playQueueItem(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= queue.length) return;
+      queueIndex = index;
+      notifyQueueChange();
+      await startSong(queue[queueIndex]);
+    },
+    setRepeatQueue(repeat) {
+      repeatQueue = repeat;
+    },
+    reset() {
+      queue = [];
+      queueIndex = -1;
+      repeatQueue = false;
+      notifyQueueChange();
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      currentSong = null;
+      onSongChange?.(null);
+      playButton.disabled = true;
+      seek.disabled = true;
+      document.getElementById('player-title').textContent = 'Nothing playing';
+      document.getElementById('player-artist').textContent = 'Choose a song from your library';
+      const cover = document.getElementById('player-cover');
+      cover.replaceChildren(document.createTextNode('♫'));
+    },
+  };
+}
