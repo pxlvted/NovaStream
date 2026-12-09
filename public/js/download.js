@@ -68,6 +68,34 @@ export function createDownloadManager({ onChange, onProgress }) {
   }
 
   return {
+    async ensure(song, onDownloadProgress) {
+      const job = await api('/download', {
+        method: 'POST',
+        body: {
+          songName: song.songName || song.title,
+          artist: song.artist,
+          album: song.album,
+          albumCoverUrl: song.albumCoverUrl || (song.coverUrl?.startsWith('https://') ? song.coverUrl : null),
+          durationSeconds: song.durationSeconds,
+          externalId: song.externalId,
+          source: song.source,
+        },
+      });
+      if (job.status === 'completed') return job;
+
+      let completed = job;
+      onDownloadProgress?.(completed);
+      while (completed.status === 'downloading') {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        completed = await api(`/download/status/${job.downloadId}`);
+        onDownloadProgress?.(completed);
+      }
+      if (completed.status !== 'completed') {
+        throw new Error(completed.message || 'This song could not be installed.');
+      }
+      await onChange?.(completed);
+      return completed;
+    },
     async start(song, ui = null) {
       if (ui?.button) {
         ui.button.disabled = true;

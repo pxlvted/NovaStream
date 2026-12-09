@@ -1,6 +1,6 @@
 import { formatDuration, makeCover, showToast } from './utils.js';
 
-export function createPlayer({ onSongChange, onListen, onQueueChange } = {}) {
+export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePlayable, onPrefetchSong } = {}) {
   const audio = document.getElementById('audio');
   const playButton = document.getElementById('play-button');
   const previousButton = document.getElementById('previous-track-button');
@@ -12,6 +12,7 @@ export function createPlayer({ onSongChange, onListen, onQueueChange } = {}) {
   let queueIndex = -1;
   let repeatQueue = false;
   let seeking = false;
+  let playRequest = 0;
 
   function notifyQueueChange() {
     previousButton.disabled = queueIndex < 0;
@@ -20,6 +21,27 @@ export function createPlayer({ onSongChange, onListen, onQueueChange } = {}) {
   }
 
   async function startSong(song) {
+    const request = ++playRequest;
+    if (onEnsurePlayable) {
+      try {
+        song = await onEnsurePlayable(song, (job) => {
+          if (request !== playRequest || job.status !== 'downloading') return;
+          audio.pause();
+          document.getElementById('player-title').textContent = song.title;
+          document.getElementById('player-artist').textContent = `Downloading… ${Math.round(job.progress || 0)}%`;
+          playButton.disabled = true;
+        });
+      } catch (error) {
+        if (request === playRequest) {
+          document.getElementById('player-title').textContent = currentSong?.title || 'Nothing playing';
+          document.getElementById('player-artist').textContent = currentSong?.artist || 'Choose a song from your library';
+          playButton.disabled = !currentSong;
+          showToast(`Download failed for “${song.title}”: ${error.message}`);
+        }
+        return;
+      }
+      if (request !== playRequest) return;
+    }
     if (song.status !== 'completed') {
       showToast('This track has not finished downloading.');
       return;
@@ -40,6 +62,13 @@ export function createPlayer({ onSongChange, onListen, onQueueChange } = {}) {
     audio.load();
     try { await audio.play(); } catch (error) {
       if (error.name !== 'NotAllowedError') showToast(`Playback failed: ${error.message}`);
+    }
+    if (request !== playRequest) return;
+    const nextSong = queue[queueIndex + 1] || (repeatQueue && queue.length > 1 ? queue[0] : null);
+    if (nextSong && onPrefetchSong) {
+      Promise.resolve(onPrefetchSong(nextSong)).catch((error) => {
+        showToast(`Download failed for next track “${nextSong.title}”: ${error.message}`);
+      });
     }
   }
 
@@ -174,6 +203,7 @@ export function createPlayer({ onSongChange, onListen, onQueueChange } = {}) {
       repeatQueue = repeat;
     },
     reset() {
+      playRequest += 1;
       queue = [];
       queueIndex = -1;
       repeatQueue = false;

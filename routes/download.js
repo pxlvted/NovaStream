@@ -41,7 +41,6 @@ module.exports = function createDownloadRouter({ db, storage, downloader }) {
 
   router.post('/', catchAsync(async (req, res) => {
     const input = validateSong(req.body);
-    await storage.assertCapacity(1);
     let song = db.prepare('SELECT * FROM songs WHERE source = ? AND external_id = ?').get(input.source, input.externalId);
 
     if (song?.status === 'completed' && song.file_path) {
@@ -62,6 +61,8 @@ module.exports = function createDownloadRouter({ db, storage, downloader }) {
         return res.status(202).json({ downloadId: active.id, songId: song.id, status: 'downloading', progress: 0, duplicate: true });
       }
     }
+
+    await storage.assertCapacity(1);
 
     let songId;
     let downloadId;

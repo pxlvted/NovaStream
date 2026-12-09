@@ -9,6 +9,8 @@ const player = createPlayer({
   onSongChange: updateFavoriteButton,
   onListen: recordSongPlay,
   onQueueChange: renderQueue,
+  onEnsurePlayable: ensureSongInstalled,
+  onPrefetchSong: prefetchNextSong,
 });
 let search;
 let pendingTrack = null;
@@ -30,6 +32,30 @@ const downloads = createDownloadManager({
   onProgress: () => {},
 });
 
+async function ensureSongInstalled(song, onDownloadProgress) {
+  const job = await downloads.ensure(song, onDownloadProgress);
+  return {
+    ...song,
+    id: job.songId || song.id,
+    title: job.song?.title || song.title || song.songName,
+    artist: job.song?.artist || song.artist,
+    album: job.song?.album || song.album,
+    durationSeconds: job.song?.durationSeconds || song.durationSeconds,
+    coverUrl: job.song?.coverUrl || song.coverUrl || song.albumCoverUrl,
+    status: 'completed',
+  };
+}
+
+async function prefetchNextSong(song) {
+  let notified = false;
+  await downloads.ensure(song, (job) => {
+    if (job.status === 'downloading' && !notified) {
+      showToast(`Downloading next track “${song.title}”…`, 'success');
+      notified = true;
+    }
+  });
+}
+
 search = initSearch({
   onPlay: (song, ui) => {
     if (song.downloaded && song.songId) {
@@ -38,7 +64,10 @@ search = initSearch({
         title: song.songName,
         artist: song.artist,
         album: song.album,
+        externalId: song.externalId,
+        source: song.source,
         durationSeconds: song.durationSeconds,
+        albumCoverUrl: song.albumCoverUrl,
         coverUrl: song.coverUrl || song.albumCoverUrl,
         status: 'completed',
       });
@@ -50,7 +79,10 @@ search = initSearch({
         title: job.song?.title || song.songName,
         artist: job.song?.artist || song.artist,
         album: job.song?.album || song.album,
+        externalId: song.externalId,
+        source: song.source,
         durationSeconds: job.song?.durationSeconds || song.durationSeconds,
+        albumCoverUrl: song.albumCoverUrl,
         coverUrl: job.song?.coverUrl || song.albumCoverUrl,
         status: 'completed',
       }),
@@ -449,18 +481,12 @@ function buildPlaylistTrack(track, index, playlistId) {
   const duration = makeElement('span', 'track-duration', formatDuration(track.durationSeconds));
   const controls = makeElement('div', 'track-row-controls');
 
-  if (track.downloaded && track.songId) {
+  if (track.songStatus !== 'downloading') {
     const play = makeElement('button', 'row-play-button', '▶');
     play.type = 'button';
     play.setAttribute('aria-label', `Play ${track.title}`);
     play.addEventListener('click', () => {
-      const playableTracks = currentPlaylistTracks
-        .filter((item) => item.downloaded && item.songId)
-        .map(toPlaylistSong);
-      const startIndex = currentPlaylistTracks
-        .slice(0, index)
-        .filter((item) => item.downloaded && item.songId).length;
-      player.playQueue(playableTracks, { startIndex, repeat: playlistRepeatEnabled });
+      player.playQueue(currentPlaylistTracks.map(toPlaylistSong), { startIndex: index, repeat: playlistRepeatEnabled });
     });
     controls.append(play);
   } else if (track.songStatus === 'downloading') {
@@ -543,7 +569,7 @@ async function loadPlaylist(playlistId) {
     list.replaceChildren(...tracks.map((track, index) => buildPlaylistTrack(track, index, playlist.id)));
     document.getElementById('playlist-empty').hidden = tracks.length > 0;
     document.querySelector('.track-list-heading').hidden = tracks.length === 0;
-    const hasPlayableTracks = tracks.some((track) => track.downloaded && track.songId);
+    const hasPlayableTracks = tracks.length > 0;
     document.getElementById('playlist-play-button').disabled = !hasPlayableTracks;
     document.getElementById('playlist-shuffle-button').disabled = !hasPlayableTracks;
     document.getElementById('playlist-repeat-button').disabled = !hasPlayableTracks;
@@ -847,15 +873,11 @@ document.getElementById('playlist-delete-button').addEventListener('click', asyn
   }
 });
 document.getElementById('playlist-play-button').addEventListener('click', () => {
-  const songs = currentPlaylistTracks
-    .filter((track) => track.downloaded && track.songId)
-    .map(toPlaylistSong);
+  const songs = currentPlaylistTracks.map(toPlaylistSong);
   player.playQueue(songs, { repeat: playlistRepeatEnabled });
 });
 document.getElementById('playlist-shuffle-button').addEventListener('click', () => {
-  const songs = currentPlaylistTracks
-    .filter((track) => track.downloaded && track.songId)
-    .map(toPlaylistSong);
+  const songs = currentPlaylistTracks.map(toPlaylistSong);
   player.playQueue(songs, { shuffle: true, repeat: playlistRepeatEnabled });
 });
 document.getElementById('playlist-repeat-button').addEventListener('click', (event) => {

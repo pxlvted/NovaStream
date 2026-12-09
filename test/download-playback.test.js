@@ -86,3 +86,21 @@ test('unavailable and failed downloads expose terminal status and cannot be play
   assert.equal(library.body.songs[0].status, 'unavailable');
   assert.match(library.body.songs[0].error, /No accessible audio/);
 });
+
+test('a deleted audio file can be installed again', async (t) => {
+  const context = await createTestContext();
+  t.after(() => context.cleanup());
+  const agent = context.agent();
+  await register(agent);
+
+  const started = await agent.post('/download').send(song).expect(202);
+  await waitForDownload(agent, started.body.downloadId);
+  const stored = context.db.prepare('SELECT * FROM songs WHERE id = ?').get(started.body.songId);
+  await fs.promises.rm(stored.file_path);
+
+  const restarted = await agent.post('/download').send(song).expect(202);
+  assert.notEqual(restarted.body.downloadId, started.body.downloadId);
+  assert.equal((await waitForDownload(agent, restarted.body.downloadId)).status, 'completed');
+  await agent.get(`/stream/${stored.id}`).expect(200).expect('Content-Length', '2048');
+  assert.equal(context.runnerCalls(), 2);
+});
