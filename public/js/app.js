@@ -755,7 +755,6 @@ async function onAuthenticated(user) {
   document.getElementById('auth-view').hidden = true;
   document.getElementById('app-view').hidden = false;
   document.getElementById('username-display').textContent = user.username;
-  document.getElementById('user-avatar').textContent = user.username.slice(0, 1).toUpperCase();
   const hour = new Date().getHours();
   document.getElementById('day-greeting').textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   showPage('home');
