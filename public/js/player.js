@@ -22,6 +22,14 @@ export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePl
 
   async function startSong(song) {
     const request = ++playRequest;
+    if (song.installFailed) {
+      const hasNext = queueIndex < queue.length - 1 || (repeatQueue && queue.length > 1);
+      showToast(hasNext
+        ? `Download failed for “${song.title}”. Skipping it.`
+        : `Download failed for “${song.title}”.`);
+      if (hasNext) await skipNext();
+      return;
+    }
     if (onEnsurePlayable) {
       try {
         song = await onEnsurePlayable(song, (job) => {
@@ -33,10 +41,16 @@ export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePl
         });
       } catch (error) {
         if (request === playRequest) {
+          const failed = ['failed', 'unavailable'].includes(error.downloadStatus);
+          if (failed) song.installFailed = true;
+          const hasNext = queueIndex < queue.length - 1 || (repeatQueue && queue.length > 1);
           document.getElementById('player-title').textContent = currentSong?.title || 'Nothing playing';
           document.getElementById('player-artist').textContent = currentSong?.artist || 'Choose a song from your library';
           playButton.disabled = !currentSong;
-          showToast(`Download failed for “${song.title}”: ${error.message}`);
+          showToast(failed && hasNext
+            ? `Download failed for “${song.title}”. Skipping it.`
+            : `Download failed for “${song.title}”: ${error.message}`);
+          if (failed && hasNext) await skipNext();
         }
         return;
       }
@@ -67,7 +81,12 @@ export function createPlayer({ onSongChange, onListen, onQueueChange, onEnsurePl
     const nextSong = queue[queueIndex + 1] || (repeatQueue && queue.length > 1 ? queue[0] : null);
     if (nextSong && onPrefetchSong) {
       Promise.resolve(onPrefetchSong(nextSong)).catch((error) => {
-        showToast(`Download failed for next track “${nextSong.title}”: ${error.message}`);
+        if (['failed', 'unavailable'].includes(error.downloadStatus)) {
+          nextSong.installFailed = true;
+          showToast(`Download failed for next track “${nextSong.title}”. It will be skipped.`);
+        } else {
+          showToast(`Could not install next track “${nextSong.title}”: ${error.message}`);
+        }
       });
     }
   }

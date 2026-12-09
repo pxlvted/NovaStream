@@ -469,6 +469,7 @@ function renderQueue(songs, currentIndex) {
 
 function buildPlaylistTrack(track, index, playlistId) {
   const row = makeElement('article', 'playlist-track-row');
+  row.classList.toggle('playlist-track-failed', ['failed', 'unavailable'].includes(track.songStatus));
   row.dataset.trackId = String(track.id);
   const number = makeElement('span', 'track-number', String(index + 1));
   const info = makeElement('div', 'playlist-track-info');

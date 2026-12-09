@@ -1102,6 +1102,18 @@ img.album-cover-image {
   transition: background var(--transition), color var(--transition);
 }
 .playlist-track-row:hover { background: #ffffff12; color: var(--text); }
+.playlist-track-row.playlist-track-failed {
+  background: #b3263c22;
+  color: #ff6b6b;
+}
+.playlist-track-row.playlist-track-failed .playlist-track-info,
+.playlist-track-row.playlist-track-failed .playlist-track-titles strong,
+.playlist-track-row.playlist-track-failed .playlist-track-titles span,
+.playlist-track-row.playlist-track-failed .track-album,
+.playlist-track-row.playlist-track-failed .track-added,
+.playlist-track-row.playlist-track-failed .track-duration {
+  color: #ff6b6b;
+}
 .track-number,
 .track-duration { text-align: center; font-size: 12px; }
 .playlist-track-info {

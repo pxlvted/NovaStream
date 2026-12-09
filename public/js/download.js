@@ -91,7 +91,10 @@ export function createDownloadManager({ onChange, onProgress }) {
         onDownloadProgress?.(completed);
       }
       if (completed.status !== 'completed') {
-        throw new Error(completed.message || 'This song could not be installed.');
+        await onChange?.(completed);
+        const error = new Error(completed.message || 'This song could not be installed.');
+        error.downloadStatus = completed.status;
+        throw error;
       }
       await onChange?.(completed);
       return completed;
