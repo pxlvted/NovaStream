@@ -26,7 +26,6 @@ export function initSearch({ onPlay, onTrackDownload, onMore }) {
       const failed = ['failed', 'unavailable'].includes(song.status);
       const card = makeElement('article', 'song-card');
       card.dataset.externalId = song.externalId;
-      card.append(makeCover(song.albumCoverUrl, song.songName, 'song-cover', song.artist));
 
       const info = makeElement('div', 'song-info');
       info.append(
@@ -51,12 +50,28 @@ export function initSearch({ onPlay, onTrackDownload, onMore }) {
       button.textContent = downloading ? 'Downloading…' : failed ? 'Retry' : '▶';
       if (downloading) button.classList.add('downloading');
       if (failed) button.classList.add('download-failed');
-      button.setAttribute('aria-label', downloading
+      const actionLabel = downloading
         ? `Downloading ${song.songName} by ${song.artist}`
         : failed ? `Retry download for ${song.songName} by ${song.artist}`
-          : `Play ${song.songName} by ${song.artist}`);
-      const ui = { button, card };
-      button.addEventListener('click', () => onPlay(song, ui).catch(() => {}));
+          : `Play ${song.songName} by ${song.artist}`;
+      button.setAttribute('aria-label', actionLabel);
+
+      const coverButton = makeElement('button', 'song-cover-button');
+      coverButton.type = 'button';
+      coverButton.disabled = downloading;
+      coverButton.setAttribute('aria-label', actionLabel);
+      const coverPlay = makeElement('span', 'song-cover-play', '▶');
+      coverPlay.setAttribute('aria-hidden', 'true');
+      coverButton.append(
+        makeCover(song.albumCoverUrl, song.songName, 'song-cover', song.artist),
+        coverPlay,
+      );
+      card.prepend(coverButton);
+
+      const ui = { button, card, coverButton };
+      const play = () => onPlay(song, ui).catch(() => {});
+      button.addEventListener('click', play);
+      coverButton.addEventListener('click', play);
       if (downloading && song.downloadId) onTrackDownload(song.downloadId, ui);
       const more = makeElement('button', 'track-more-button', '•••');
       more.type = 'button';

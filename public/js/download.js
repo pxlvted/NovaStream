@@ -3,6 +3,13 @@ import { api, showToast } from './utils.js';
 export function createDownloadManager({ onChange, onProgress }) {
   const active = new Map();
 
+  function syncCoverButton(ui) {
+    if (!ui?.coverButton) return;
+    ui.coverButton.disabled = ui.button.disabled;
+    const label = ui.button.getAttribute('aria-label');
+    if (label) ui.coverButton.setAttribute('aria-label', label);
+  }
+
   function updateUi(job, ui) {
     if (!ui?.button) return;
     const { button, card } = ui;
@@ -30,6 +37,7 @@ export function createDownloadManager({ onChange, onProgress }) {
       button.textContent = ui.onComplete ? 'Retry' : 'Retry download';
       if (ui.onComplete) button.setAttribute('aria-label', `Retry download for ${job.song?.title || 'song'}`);
     }
+    syncCoverButton(ui);
   }
 
   async function poll(downloadId) {
@@ -105,6 +113,7 @@ export function createDownloadManager({ onChange, onProgress }) {
         ui.button.classList.remove('download-failed');
         ui.button.textContent = ui.onComplete ? 'Downloading…' : 'Starting…';
         if (ui.onComplete) ui.button.setAttribute('aria-label', `Downloading ${song.songName || song.title}`);
+        syncCoverButton(ui);
       }
       try {
         const job = await api('/download', {
@@ -138,6 +147,7 @@ export function createDownloadManager({ onChange, onProgress }) {
           if (ui.onComplete) {
             ui.button.setAttribute('aria-label', `Retry download for ${song.songName || song.title}`);
           }
+          syncCoverButton(ui);
         }
         showToast(ui?.onComplete ? 'Download failed, the song is not available at the moment' : error.message);
         throw error;

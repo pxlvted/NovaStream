@@ -467,6 +467,7 @@ img { display: block; }
 }
 .recent-card:hover { background: #3a3a3a; }
 .recent-art {
+  position: relative;
   width: 64px;
   height: 64px;
   display: grid;
@@ -595,6 +596,69 @@ img { display: block; }
   transition: background var(--transition);
 }
 .song-card:hover { background: var(--surface-hover); }
+.song-cover-button {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+}
+.song-cover-button .song-cover,
+.recommendation-cover-button .card-art { margin-bottom: 0; }
+.recommendation-cover-button { margin-bottom: 12px; }
+.playlist-track-cover-button {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  margin: 0;
+  border-radius: 4px;
+}
+.playlist-track-cover-button .song-cover-play,
+.recent-art .song-cover-play {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+  backdrop-filter: none;
+}
+.song-cover-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.4);
+  border-radius: 50%;
+  background: rgba(0,0,0,.48);
+  backdrop-filter: blur(4px);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  text-indent: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%,-50%) scale(.85);
+  transition: opacity var(--transition), transform var(--transition);
+}
+.song-cover-button:hover .song-cover-play,
+.song-cover-button:focus-visible .song-cover-play,
+.recent-card:hover .song-cover-play,
+.recent-card:focus-visible .song-cover-play {
+  opacity: 1;
+  transform: translate(-50%,-50%) scale(1);
+}
+.song-cover-button:disabled .song-cover-play { opacity: 0; }
+@media (hover: none) {
+  .song-cover-button:not(:disabled) .song-cover-play,
+  .recent-card .song-cover-play {
+    opacity: 1;
+    transform: translate(-50%,-50%) scale(1);
+  }
+}
 .song-cover {
   width: 100%;
   aspect-ratio: 1;
@@ -605,7 +669,7 @@ img { display: block; }
   margin-bottom: 10px;
   box-shadow: 0 8px 20px rgba(0,0,0,.25);
 }
-.song-card > div.song-cover { display: grid; place-items: center; font-size: 38px; }
+.song-card .song-cover { display: grid; place-items: center; font-size: 38px; }
 .song-info { min-width: 0; }
 .song-title {
   margin: 0 0 4px;

@@ -318,6 +318,26 @@ function renderSidebarPlaylists() {
   }
 }
 
+function makeCoverPlayIcon() {
+  const icon = makeElement('span', 'song-cover-play', '▶');
+  icon.setAttribute('aria-hidden', 'true');
+  return icon;
+}
+
+function makePlayableCover(song, artClass, onPlay, { disabled = false, buttonClass = '' } = {}) {
+  const title = song.songName || song.title;
+  const button = makeElement('button', `song-cover-button ${buttonClass}`.trim());
+  button.type = 'button';
+  button.disabled = disabled;
+  button.setAttribute('aria-label', `Play ${title} by ${song.artist}`);
+  button.append(
+    makeCover(song.coverUrl || song.albumCoverUrl, title, artClass, song.artist),
+    makeCoverPlayIcon(),
+  );
+  button.addEventListener('click', () => onPlay(button));
+  return button;
+}
+
 function renderRecentTracks() {
   const grid = document.getElementById('recent-grid');
   const recent = state.songs.filter((song) => song.status === 'completed').slice(0, 8);
@@ -333,7 +353,9 @@ function renderRecentTracks() {
   for (const song of recent) {
     const item = makeElement('button', 'recent-card');
     item.type = 'button';
-    item.append(makeCover(song.coverUrl, song.title, 'recent-art', song.artist));
+    const artwork = makeCover(song.coverUrl, song.title, 'recent-art', song.artist);
+    artwork.append(makeCoverPlayIcon());
+    item.append(artwork);
     item.append(makeElement('strong', '', song.title), makeElement('span', 'recent-play', '▶'));
     item.addEventListener('click', () => player.play(song));
     grid.append(item);
@@ -363,7 +385,18 @@ function renderDiscovery() {
   caption.textContent = `Picked from ${recommendationArtists.slice(0, 3).join(', ')}`;
   for (const song of recommendations) {
     const card = makeElement('article', 'content-card recommendation-card');
-    card.append(makeCover(song.albumCoverUrl, song.songName, 'card-art', song.artist));
+    const artwork = makePlayableCover(song, 'card-art', async (button) => {
+      button.disabled = true;
+      try {
+        await player.play(normalizedTrack(song));
+      } finally {
+        button.disabled = false;
+      }
+    }, {
+      disabled: song.status === 'downloading',
+      buttonClass: 'recommendation-cover-button',
+    });
+    card.append(artwork);
     const info = makeElement('div', 'recommendation-copy');
     info.append(
       makeElement('h3', '', song.songName),
@@ -473,7 +506,15 @@ function buildPlaylistTrack(track, index, playlistId) {
   row.dataset.trackId = String(track.id);
   const number = makeElement('span', 'track-number', String(index + 1));
   const info = makeElement('div', 'playlist-track-info');
-  info.append(makeCover(track.coverUrl, track.title, 'playlist-track-art', track.artist));
+  const playTrack = () => player.playQueue(
+    currentPlaylistTracks.map(toPlaylistSong),
+    { startIndex: index, repeat: playlistRepeatEnabled },
+  );
+  const artwork = makePlayableCover(track, 'playlist-track-art', playTrack, {
+    disabled: track.songStatus === 'downloading',
+    buttonClass: 'playlist-track-cover-button',
+  });
+  info.append(artwork);
   const titles = makeElement('span', 'playlist-track-titles');
   titles.append(makeElement('strong', '', track.title), makeElement('span', '', track.artist));
   info.append(titles);
@@ -486,9 +527,7 @@ function buildPlaylistTrack(track, index, playlistId) {
     const play = makeElement('button', 'row-play-button', '▶');
     play.type = 'button';
     play.setAttribute('aria-label', `Play ${track.title}`);
-    play.addEventListener('click', () => {
-      player.playQueue(currentPlaylistTracks.map(toPlaylistSong), { startIndex: index, repeat: playlistRepeatEnabled });
-    });
+    play.addEventListener('click', playTrack);
     controls.append(play);
   } else if (track.songStatus === 'downloading') {
     controls.append(makeElement('span', 'playlist-track-status', 'Downloading'));
