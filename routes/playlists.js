@@ -82,7 +82,7 @@ function serializeTrack(track) {
   };
 }
 
-module.exports = function createPlaylistsRouter({ db, storage }) {
+module.exports = function createPlaylistsRouter({ db, storage, spotifyService }) {
   const router = express.Router();
   router.use(requireAuth);
 
@@ -143,6 +143,53 @@ module.exports = function createPlaylistsRouter({ db, storage }) {
       }
       throw error;
     }
+  }));
+
+  router.post('/import/spotify', catchAsync(async (req, res) => {
+    if (typeof req.body?.url !== 'string' || req.body.url.length > 1000) {
+      throw new HttpError(400, 'Enter a valid Spotify playlist link');
+    }
+    const imported = await spotifyService.importPublicPlaylist(req.body.url.trim());
+    if (imported.name.toLowerCase() === 'favorites') {
+      imported.name = 'Favorites (Spotify)';
+    }
+
+    let result;
+    try {
+      result = db.transaction(() => {
+        const playlistResult = db.prepare(`
+          INSERT INTO playlists (user_id, name) VALUES (?, ?)
+        `).run(req.user.id, imported.name);
+        const playlistId = Number(playlistResult.lastInsertRowid);
+        const insertTrack = db.prepare(`
+          INSERT INTO playlist_tracks
+            (playlist_id, external_id, source, title, artist, album, duration_seconds, cover_url)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(playlist_id, source, external_id) DO NOTHING
+        `);
+        let trackCount = 0;
+        for (const track of imported.tracks) {
+          trackCount += insertTrack.run(playlistId, track.externalId, track.source, track.title,
+            track.artist, track.album, track.durationSeconds, track.coverUrl).changes;
+        }
+        return { id: playlistId, trackCount };
+      })();
+    } catch (error) {
+      if (String(error.code).startsWith('SQLITE_CONSTRAINT_UNIQUE')) {
+        throw new HttpError(409, `You already have a playlist named “${imported.name}”`);
+      }
+      throw error;
+    }
+
+    res.status(201).json({
+      playlist: {
+        id: result.id,
+        name: imported.name,
+        description: 'A playlist made for your listening.',
+        coverUrl: imported.tracks[0].coverUrl,
+        trackCount: result.trackCount,
+      },
+    });
   }));
 
   router.patch('/:playlistId', catchAsync(async (req, res) => {

@@ -189,6 +189,19 @@
         <input id="playlist-name" name="name" type="text" maxlength="60" required placeholder="My playlist">
         <p id="playlist-create-error" class="form-error" hidden></p>
         <button class="button button-primary button-full" type="submit">Create</button>
+        <button id="import-spotify-open" class="button button-secondary button-full import-spotify-open" type="button">Import from Spotify</button>
+      </form>
+    </dialog>
+    <dialog id="import-spotify-dialog" class="app-dialog">
+      <form id="import-spotify-form">
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        <p class="eyebrow">Your collection</p>
+        <h2>Import from Spotify</h2>
+        <p class="muted">Paste a link to a public Spotify playlist. No Spotify account connection is needed.</p>
+        <label for="spotify-playlist-url">Spotify playlist link</label>
+        <input id="spotify-playlist-url" name="url" type="url" maxlength="1000" required placeholder="https://open.spotify.com/playlist/…">
+        <p id="spotify-import-error" class="form-error" role="alert" hidden></p>
+        <button class="button button-primary button-full" type="submit">Import playlist</button>
       </form>
     </dialog>
     <dialog id="add-to-playlist-dialog" class="app-dialog playlist-picker-dialog">

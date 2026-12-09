@@ -715,6 +715,38 @@ document.getElementById('create-playlist-form').addEventListener('submit', async
   }
 });
 
+document.getElementById('import-spotify-open').addEventListener('click', () => {
+  pendingTrack = null;
+  document.getElementById('create-playlist-dialog').close();
+  document.getElementById('spotify-playlist-url').value = '';
+  document.getElementById('spotify-import-error').hidden = true;
+  document.getElementById('import-spotify-dialog').showModal();
+});
+document.getElementById('import-spotify-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const error = document.getElementById('spotify-import-error');
+  button.disabled = true;
+  error.hidden = true;
+  try {
+    const { playlist } = await api('/playlists/import/spotify', {
+      method: 'POST',
+      body: { url: form.elements.namedItem('url').value.trim() },
+    });
+    document.getElementById('import-spotify-dialog').close();
+    await loadPlaylists();
+    await loadPlaylist(playlist.id);
+    showToast(`Imported “${playlist.name}” with ${playlist.trackCount} tracks.`, 'success');
+    form.reset();
+  } catch (failure) {
+    error.textContent = failure.message;
+    error.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.querySelectorAll('[data-close-dialog]').forEach((button) => {
   button.addEventListener('click', () => button.closest('dialog').close());
 });

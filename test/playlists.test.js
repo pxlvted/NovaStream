@@ -187,3 +187,106 @@ test('playlist cover uploads are rejected when they would exceed the storage cap
     .expect(507);
   assert.equal(context.db.prepare('SELECT cover_path FROM playlists WHERE id = ?').get(created.body.playlist.id).cover_path, null);
 });
+
+test('public Spotify playlist links import without an API token and save tracks to the library', async (t) => {
+  const playlistUrl = 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=share';
+  let requestedUrl;
+  const embedData = {
+    props: { pageProps: { state: { data: { entity: {
+      type: 'playlist',
+      name: 'Public Mix',
+      coverArt: { sources: [{ url: 'https://i.scdn.co/image/playlist-cover' }] },
+      trackList: [
+        {
+          uri: 'spotify:track:3sK8wGT43QFpWrvNQsrQya',
+          title: 'First Song',
+          subtitle: 'Artist One',
+          duration: 237117,
+        },
+        {
+          uri: 'spotify:track:4HCOHRCSQelz2GPX8iTamO',
+          title: 'Second Song',
+          subtitle: 'Artist Two',
+          duration: 224877,
+        },
+        {
+          uri: 'spotify:track:3sK8wGT43QFpWrvNQsrQya',
+          title: 'First Song',
+          subtitle: 'Artist One',
+          duration: 237117,
+        },
+      ],
+    } } } } },
+  };
+  const fetchImpl = async (url, options) => {
+    requestedUrl = String(url);
+    assert.equal(options.headers.Accept, 'text/html');
+    assert.equal(options.headers.Authorization, undefined);
+    return new Response(
+      `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(embedData)}</script>`,
+      { status: 200, headers: { 'Content-Type': 'text/html' } },
+    );
+  };
+  const context = await createTestContext({ fetchImpl });
+  t.after(() => context.cleanup());
+  const listener = context.agent();
+  await register(listener);
+
+  const imported = await listener.post('/playlists/import/spotify').send({ url: playlistUrl }).expect(201);
+  assert.equal(requestedUrl, 'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M');
+  assert.equal(imported.body.playlist.name, 'Public Mix');
+  assert.equal(imported.body.playlist.trackCount, 2);
+
+  await listener.get(`/playlists/${imported.body.playlist.id}`).expect(200).expect(({ body }) => {
+    assert.equal(body.tracks.length, 2);
+    assert.deepEqual(body.tracks.map(({ title, artist, externalId, source, durationSeconds, coverUrl }) => ({
+      title, artist, externalId, source, durationSeconds, coverUrl,
+    })), [
+      {
+        title: 'First Song',
+        artist: 'Artist One',
+        externalId: 'spotify-3sK8wGT43QFpWrvNQsrQya',
+        source: 'spotify',
+        durationSeconds: 237,
+        coverUrl: 'https://i.scdn.co/image/playlist-cover',
+      },
+      {
+        title: 'Second Song',
+        artist: 'Artist Two',
+        externalId: 'spotify-4HCOHRCSQelz2GPX8iTamO',
+        source: 'spotify',
+        durationSeconds: 225,
+        coverUrl: 'https://i.scdn.co/image/playlist-cover',
+      },
+    ]);
+  });
+  await listener.get('/playlists').expect(200).expect(({ body }) => {
+    assert.equal(body.playlists.find((playlist) => playlist.name === 'Public Mix').trackCount, 2);
+  });
+});
+
+test('Spotify playlist import rejects non-Spotify links and unavailable playlist pages', async (t) => {
+  let requests = 0;
+  const context = await createTestContext({
+    fetchImpl: async () => {
+      requests += 1;
+      return new Response('<html><body>Private playlist</body></html>', { status: 200 });
+    },
+  });
+  t.after(() => context.cleanup());
+  const listener = context.agent();
+  await register(listener);
+
+  await listener.post('/playlists/import/spotify')
+    .send({ url: 'https://example.com/playlist/37i9dQZF1DXcBWIGoYBM5M' })
+    .expect(400);
+  assert.equal(requests, 0);
+  await listener.post('/playlists/import/spotify')
+    .send({ url: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' })
+    .expect(422);
+  assert.equal(requests, 1);
+  await listener.get('/playlists').expect(200).expect(({ body }) => {
+    assert.equal(body.playlists.length, 1);
+    assert.equal(body.playlists[0].name, 'Favorites');
+  });
+});

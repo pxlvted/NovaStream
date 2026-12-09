@@ -1226,6 +1226,7 @@ img.album-cover-image {
   font-size: 24px;
 }
 .dialog-close:hover { background: #ffffff14; color: var(--text); }
+.import-spotify-open { margin-top: 10px; }
 .playlist-picker-list { display: grid; max-height: 310px; overflow-y: auto; margin: 8px -8px 14px; }
 .playlist-picker-option {
   width: 100%;

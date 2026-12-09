@@ -36,6 +36,7 @@ For `NODE_ENV=production`, serve the app through HTTPS (for example, behind a TL
 - HTML5 audio player with range streaming, seek, volume, and mobile-responsive custom CSS.
 - Personalized home recommendations based on playlist artists and recently played songs, with a bounded per-user listening history.
 - Private user playlists with sidebar navigation, track add/remove actions, playlist deletion, double-click inline editing for regular playlist names and descriptions, and custom image uploads. Favorites keeps its fixed name, description, and `/images/favorites.jpg` artwork.
+- Import public Spotify playlists from the library’s `+` menu using Spotify’s public embed page; no Spotify API token or Spotify account connection is required.
 - The player’s heart button toggles the current track in a per-user Favorites playlist.
 - Generated, metadata-based square cover art when a track or playlist has no usable artwork.
 - Helmet security headers, optional CORS, rate-limited login/search, consistent JSON errors.
@@ -56,6 +57,7 @@ For `NODE_ENV=production`, serve the app through HTTPS (for example, behind a TL
 | GET | `/search/recommendations` | Yes |
 | GET | `/playlists` | Yes |
 | POST | `/playlists` | Yes |
+| POST | `/playlists/import/spotify` | Yes |
 | PATCH | `/playlists/:playlistId` | Yes |
 | PUT | `/playlists/:playlistId/cover` | Yes |
 | GET | `/playlists/:playlistId` | Yes |
