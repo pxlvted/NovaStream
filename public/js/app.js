@@ -15,6 +15,8 @@ const player = createPlayer({
 let search;
 let pendingTrack = null;
 let menuTrack = null;
+let menuPlaylistId = null;
+let menuPlaylistTrackId = null;
 let recommendations = [];
 let currentPlaylistTracks = [];
 let playlistRepeatEnabled = false;
@@ -169,6 +171,39 @@ async function syncFavoriteTracks() {
   updateFavoriteButton();
 }
 
+async function toggleFavoriteTrack(track) {
+  const key = favoriteTrackKey(track);
+  if (!key) throw new Error('Cannot favorite this track.');
+
+  let favorites = findFavoritesPlaylist();
+  if (!favorites) {
+    try {
+      const result = await api('/playlists', { method: 'POST', body: { name: 'Favorites' } });
+      favorites = result.playlist;
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      await loadPlaylists();
+      favorites = findFavoritesPlaylist();
+      if (!favorites) throw error;
+    }
+  }
+
+  const existingTrackId = favoriteTrackIds.get(key);
+  if (existingTrackId) {
+    await api(`/playlists/${favorites.id}/tracks/${existingTrackId}`, { method: 'DELETE' });
+    favoriteTrackIds.delete(key);
+    showToast(`Removed “${track.title}” from Favorites.`, 'success');
+    return { added: false };
+  }
+  const result = await api(`/playlists/${favorites.id}/tracks`, {
+    method: 'POST',
+    body: normalizedTrack(track),
+  });
+  favoriteTrackIds.set(key, result.track.id);
+  showToast(result.alreadyAdded ? `“${track.title}” is already in Favorites.` : `Added “${track.title}” to Favorites.`, 'success');
+  return { added: true, alreadyAdded: result.alreadyAdded };
+}
+
 async function toggleFavorite() {
   const song = player.getCurrentSong();
   const key = favoriteTrackKey(song);
@@ -180,37 +215,24 @@ async function toggleFavorite() {
   const button = document.getElementById('player-favorite-button');
   button.disabled = true;
   try {
-    let favorites = findFavoritesPlaylist();
-    if (!favorites) {
-      try {
-        const result = await api('/playlists', { method: 'POST', body: { name: 'Favorites' } });
-        favorites = result.playlist;
-      } catch (error) {
-        if (error.status !== 409) throw error;
-        await loadPlaylists();
-        favorites = findFavoritesPlaylist();
-        if (!favorites) throw error;
-      }
-    }
-
-    const existingTrackId = favoriteTrackIds.get(key);
-    if (existingTrackId) {
-      await api(`/playlists/${favorites.id}/tracks/${existingTrackId}`, { method: 'DELETE' });
-      favoriteTrackIds.delete(key);
-      showToast(`Removed “${song.title}” from Favorites.`, 'success');
-    } else {
-      const result = await api(`/playlists/${favorites.id}/tracks`, {
-        method: 'POST',
-        body: normalizedTrack(song),
-      });
-      favoriteTrackIds.set(key, result.track.id);
-      showToast(result.alreadyAdded ? `“${song.title}” is already in Favorites.` : `Added “${song.title}” to Favorites.`, 'success');
-    }
+    await toggleFavoriteTrack(song);
     await loadPlaylists();
   } catch (error) {
     showToast(error.message);
   } finally {
     updateFavoriteButton(player.getCurrentSong());
+    if (state.currentPlaylist) await loadPlaylist(state.currentPlaylist.id);
+  }
+}
+
+async function togglePlaylistTrackFavorite(track) {
+  try {
+    await toggleFavoriteTrack(track);
+    await loadPlaylists();
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    if (state.currentPlaylist) await loadPlaylist(state.currentPlaylist.id);
   }
 }
 
@@ -218,11 +240,16 @@ function closeTrackMenu() {
   const menu = document.getElementById('track-context-menu');
   menu.hidden = true;
   menuTrack = null;
+  menuPlaylistId = null;
+  menuPlaylistTrackId = null;
 }
 
-function showTrackMenu(anchor, track) {
+function showTrackMenu(anchor, track, playlistId, playlistTrackId) {
   const menu = document.getElementById('track-context-menu');
   menuTrack = normalizedTrack(track);
+  menuPlaylistId = playlistId || null;
+  menuPlaylistTrackId = playlistTrackId || null;
+  document.getElementById('track-context-remove').hidden = !menuPlaylistId;
   const rect = anchor.getBoundingClientRect();
   menu.hidden = false;
   const width = menu.offsetWidth;
@@ -541,11 +568,26 @@ function buildPlaylistTrack(track, index, playlistId) {
     controls.append(download);
   }
 
-  const more = makeElement('button', 'track-more-button playlist-remove-button', '×');
+  const key = favoriteTrackKey(track);
+  const isFavorite = Boolean(key && favoriteTrackIds.has(key));
+  const favorite = makeElement('button', 'playlist-track-favorite-button');
+  favorite.type = 'button';
+  favorite.textContent = isFavorite ? '♥' : '♡';
+  favorite.setAttribute('aria-label', isFavorite ? 'Remove from Favorites' : 'Add to Favorites');
+  favorite.setAttribute('aria-pressed', String(isFavorite));
+  favorite.classList.toggle('is-favorite', isFavorite);
+  favorite.addEventListener('click', () => {
+    togglePlaylistTrackFavorite(track);
+  });
+  controls.append(favorite);
+
+  const more = makeElement('button', 'track-more-button', '•••');
   more.type = 'button';
-  more.title = 'Remove from playlist';
-  more.setAttribute('aria-label', `Remove ${track.title} from playlist`);
-  more.addEventListener('click', () => removePlaylistTrack(playlistId, track.id, track.title));
+  more.setAttribute('aria-label', `More options for ${track.title}`);
+  more.addEventListener('click', (event) => {
+    event.stopPropagation();
+    showTrackMenu(event.currentTarget, track, playlistId, track.id);
+  });
   controls.append(more);
 
   row.append(number, info, album, added, duration, controls);
@@ -818,6 +860,15 @@ document.getElementById('picker-create-playlist').addEventListener('click', () =
 
 document.getElementById('track-context-add').addEventListener('click', () => {
   if (menuTrack) openPlaylistPicker(menuTrack);
+});
+document.getElementById('track-context-remove').addEventListener('click', () => {
+  if (menuTrack && menuPlaylistId && menuPlaylistTrackId) {
+    const playlistId = menuPlaylistId;
+    const trackId = menuPlaylistTrackId;
+    const title = menuTrack.title;
+    closeTrackMenu();
+    removePlaylistTrack(playlistId, trackId, title);
+  }
 });
 document.addEventListener('click', (event) => {
   const menu = document.getElementById('track-context-menu');
