@@ -1211,7 +1211,6 @@ img.album-cover-image {
 .track-album,
 .track-added { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .track-row-controls { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-.row-play-button,
 .playlist-download-button,
 .track-more-button {
   width: 34px;
@@ -1220,8 +1219,7 @@ img.album-cover-image {
   background: transparent;
   color: var(--muted);
 }
-.row-play-button { color: var(--green); }
-.row-play-button:hover,
+.playlist-download-button { color: var(--green); }
 .playlist-download-button:hover,
 .track-more-button:hover { background: #ffffff1a; color: var(--text); }
 .playlist-track-row .track-more-button { opacity: 0; }
@@ -1379,7 +1377,6 @@ img.album-cover-image {
   .playlist-owner { font-size: 10px; }
   .track-number { font-size: 10px; }
   .track-duration { font-size: 10px; }
-  .row-play-button,
   .playlist-download-button,
   .track-more-button { width: 30px; min-height: 32px; }
 }

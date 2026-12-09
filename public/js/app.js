@@ -523,16 +523,10 @@ function buildPlaylistTrack(track, index, playlistId) {
   const duration = makeElement('span', 'track-duration', formatDuration(track.durationSeconds));
   const controls = makeElement('div', 'track-row-controls');
 
-  if (track.songStatus !== 'downloading') {
-    const play = makeElement('button', 'row-play-button', '▶');
-    play.type = 'button';
-    play.setAttribute('aria-label', `Play ${track.title}`);
-    play.addEventListener('click', playTrack);
-    controls.append(play);
-  } else if (track.songStatus === 'downloading') {
+  if (track.songStatus === 'downloading') {
     controls.append(makeElement('span', 'playlist-track-status', 'Downloading'));
     if (track.downloadId) downloads.track(track.downloadId);
-  } else {
+  } else if (track.songStatus !== 'completed') {
     const download = makeElement('button', 'playlist-download-button', '↓');
     download.type = 'button';
     download.setAttribute('aria-label', `Download ${track.title}`);
@@ -542,7 +536,7 @@ function buildPlaylistTrack(track, index, playlistId) {
         ...track,
         songName: track.title,
         albumCoverUrl: track.coverUrl,
-      }).catch(() => {});
+      }, { button: download }).catch(() => {});
     });
     controls.append(download);
   }
