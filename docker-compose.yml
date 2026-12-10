@@ -27,10 +27,6 @@ services:
       DOWNLOAD_TIMEOUT_MS: "300000"
 
       SPOTIFY_API_KEY: "" # Optional Spotify bearer token.
-      # The defaults use the tools bundled with the image.
-      YT_DLP_PATH: "/usr/local/bin/yt-dlp"
-      YT_DLP_JS_RUNTIME: "node"
-      FFMPEG_PATH: "/usr/local/bin/ffmpeg"
     volumes:
       - novastream-data:/data
 

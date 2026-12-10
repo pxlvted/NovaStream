@@ -1,5 +1,4 @@
 const { spawn } = require('node:child_process');
-const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { addLog, toSqlDate } = require('../db/database');
@@ -17,6 +16,28 @@ class Downloader {
     this.cache = cacheManager;
     this.musicSearch = musicSearch;
     this.runner = runner || this.runYtDlp.bind(this);
+  }
+
+  async recoverInterruptedDownloads() {
+    this.db.transaction(() => {
+      this.db.prepare(`
+        UPDATE songs SET status = 'failed', last_accessed = CURRENT_TIMESTAMP
+        WHERE status = 'downloading'
+      `).run();
+      this.db.prepare(`
+        UPDATE downloads SET status = 'failed', message = ?, error_code = 503, updated_at = CURRENT_TIMESTAMP
+        WHERE status = 'downloading'
+      `).run('Download interrupted by a server restart. Please try again.');
+    }).immediate();
+
+    const entries = await fs.readdir(this.config.tempDir, { withFileTypes: true });
+    for (const entry of entries) {
+      const isJobDirectory = entry.isDirectory() && /^download-\d+-[a-z0-9]+$/i.test(entry.name);
+      const isLegacyFile = entry.isFile() && /^\d+-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\./i.test(entry.name);
+      if (!isJobDirectory && !isLegacyFile) continue;
+      await fs.rm(path.join(this.config.tempDir, entry.name), { recursive: isJobDirectory, force: true })
+        .catch((error) => console.warn(`Unable to clear interrupted download ${entry.name}: ${error.message}`));
+    }
   }
 
   updateProgress(songId, progress, message = null) {
@@ -96,10 +117,12 @@ class Downloader {
   async run(songId) {
     const song = this.db.prepare('SELECT * FROM songs WHERE id = ?').get(songId);
     if (!song || song.status !== 'downloading') return;
-    const tempPath = path.join(this.config.tempDir, `${songId}-${crypto.randomUUID()}.mp3`);
+    let workDir;
 
     try {
       await this.storage.assertCapacity(1);
+      workDir = await fs.mkdtemp(path.join(this.config.tempDir, `download-${songId}-`));
+      const tempPath = path.join(workDir, 'audio.mp3');
       const original = {
         songName: song.title,
         artist: song.artist,
@@ -180,7 +203,10 @@ class Downloader {
         console.error(`Download ${songId} failed:`, error);
       }
     } finally {
-      await fs.rm(tempPath, { force: true }).catch(() => {});
+      if (workDir) {
+        await fs.rm(workDir, { recursive: true, force: true, maxRetries: 3 })
+          .catch((error) => console.warn(`Unable to clear download ${songId} temporary files: ${error.message}`));
+      }
     }
   }
 }

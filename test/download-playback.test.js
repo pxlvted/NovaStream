@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
+const request = require('supertest');
+const { createApplication } = require('../app');
 const { createTestContext, register, waitForDownload } = require('./helpers');
 const { HttpError } = require('../services/httpError');
 
@@ -103,4 +106,49 @@ test('a deleted audio file can be installed again', async (t) => {
   assert.equal((await waitForDownload(agent, restarted.body.downloadId)).status, 'completed');
   await agent.get(`/stream/${stored.id}`).expect(200).expect('Content-Length', '2048');
   assert.equal(context.runnerCalls(), 2);
+});
+
+test('a restart clears interrupted downloads so they can be retried', async (t) => {
+  const context = await createTestContext();
+  let restarted;
+  t.after(async () => {
+    await restarted?.close();
+    await context.cleanup();
+  });
+  const registered = await register(context.agent()).expect(201);
+  const userId = registered.body.user.id;
+  const { lastInsertRowid: songId } = context.db.prepare(`
+    INSERT INTO songs (external_id, source, title, artist, last_accessed)
+    VALUES (?, ?, ?, ?, '2000-01-01 00:00:00')
+  `).run(song.externalId, song.source, song.songName, song.artist);
+  const { lastInsertRowid: downloadId } = context.db.prepare(`
+    INSERT INTO downloads (song_id, user_id, progress) VALUES (?, ?, 45)
+  `).run(songId, userId);
+
+  const { tempDir } = context.config;
+  const workDir = await fs.promises.mkdtemp(path.join(tempDir, `download-${songId}-`));
+  const legacyFile = path.join(tempDir, `${songId}-00000000-0000-4000-8000-000000000000.webm.part`);
+  const unrelatedFile = path.join(tempDir, 'keep.txt');
+  await fs.promises.writeFile(path.join(workDir, 'audio.webm.part'), 'partial audio');
+  await fs.promises.writeFile(legacyFile, 'partial audio');
+  await fs.promises.writeFile(unrelatedFile, 'keep');
+  await context.close();
+
+  restarted = await createApplication({
+    config: context.config,
+    downloadRunner: async ({ outputPath }) => fs.promises.writeFile(outputPath, Buffer.alloc(2048, 1)),
+    scheduleCleanup: false,
+  });
+  await restarted.services.cleanup();
+  const agent = request.agent(restarted.app);
+  await agent.post('/auth/login').send({ username: 'listener', password: 'correct-horse' }).expect(200);
+  const interrupted = await agent.get(`/download/status/${downloadId}`).expect(200);
+  assert.equal(interrupted.body.status, 'failed');
+  assert.match(interrupted.body.message, /interrupted/i);
+  assert.deepEqual(await fs.promises.readdir(tempDir), ['keep.txt']);
+
+  const retried = await agent.post('/download').send({ ...song, albumCoverUrl: null }).expect(202);
+  assert.notEqual(retried.body.downloadId, downloadId);
+  assert.equal((await waitForDownload(agent, retried.body.downloadId)).status, 'completed');
+  await agent.get(`/stream/${songId}`).expect(200);
 });

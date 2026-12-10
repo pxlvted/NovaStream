@@ -35,6 +35,7 @@ async function createApplication(options = {}) {
     config, db, storageManager: storage, cacheManager: cache, musicSearch,
     runner: options.downloadRunner || null,
   });
+  await downloader.recoverInterruptedDownloads();
   const sessionStore = new SqliteSessionStore(db);
 
   const app = express();

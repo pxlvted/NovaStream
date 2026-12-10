@@ -12,8 +12,25 @@ curl -fsS "$base/" | grep -q '<title>NovaStream</title>'
 curl -fsS -c "$cookies" -H 'Content-Type: application/json' \
     -d '{"username":"docker-smoke","password":"smoke-test-password"}' "$base/auth/register"
 curl -fsS -b "$cookies" "$base/auth/me" | grep -q '"username":"docker-smoke"'
+
+# Leave a pending job in the volume, as a stopped download worker would.
+interrupted_id=$(docker compose exec -T novastream node - <<'NODE'
+const { createDatabase } = require('./db/database');
+const db = createDatabase({ dbPath: process.env.DB_PATH });
+const { id: userId } = db.prepare('SELECT id FROM users WHERE username = ?').get('docker-smoke');
+const { lastInsertRowid: songId } = db.prepare(`
+  INSERT INTO songs (title, artist, last_accessed) VALUES (?, ?, '2000-01-01 00:00:00')
+`)
+  .run('Interrupted track', 'Smoke test');
+const { lastInsertRowid: downloadId } = db.prepare('INSERT INTO downloads (song_id, user_id) VALUES (?, ?)')
+  .run(songId, userId);
+console.log(downloadId);
+db.close();
+NODE
+)
 docker compose up -d --force-recreate --pull never --wait --wait-timeout 90
 curl -fsS -b "$cookies" "$base/auth/me" | grep -q '"username":"docker-smoke"'
+curl -fsS -b "$cookies" "$base/download/status/$interrupted_id" | grep -q '"status":"failed"'
 
 # Serve a synthetic WAV locally to exercise yt-dlp and FFmpeg without a media provider.
 docker compose exec -T novastream node - <<'NODE'
