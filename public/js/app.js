@@ -440,7 +440,7 @@ function renderRecentTracks() {
   for (const song of recent) {
     const item = makeElement('button', 'recent-card');
     item.type = 'button';
-    const artwork = makeCover(song.coverUrl, song.title, 'recent-art', song.artist);
+    const artwork = makeCover(song.coverUrl || song.albumCoverUrl, song.title, 'recent-art', song.artist);
     artwork.append(makeCoverPlayIcon());
     item.append(artwork);
     item.append(makeElement('strong', '', song.title), makeElement('span', 'recent-play', '▶'));

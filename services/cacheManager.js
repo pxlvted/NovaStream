@@ -62,6 +62,19 @@ const IMAGE_TYPES = {
   'image/gif': { extension: '.gif', contentType: 'image/gif' },
 };
 
+function providerCoverUrl(url) {
+  const { hostname, pathname, protocol, port, username, password } = url;
+  const isArtworkHost = hostname.endsWith('.dzcdn.net') || hostname.endsWith('.mzstatic.com')
+    || hostname === 'i.scdn.co' || hostname === 'image-cdn-ak.spotifycdn.com';
+  const isDeezerImage = hostname === 'api.deezer.com' && /^\/(album|artist)\/\d+\/image$/.test(pathname);
+  if ((!isArtworkHost && !isDeezerImage) || !['http:', 'https:'].includes(protocol) || port || username || password) {
+    throw new HttpError(400, 'Unsupported artwork URL');
+  }
+  const secureUrl = new URL(url);
+  secureUrl.protocol = 'https:';
+  return secureUrl;
+}
+
 class CacheManager {
   constructor({ config, storageManager, fetchImpl = global.fetch }) {
     this.config = config;
@@ -88,7 +101,22 @@ class CacheManager {
     }
   }
 
-  async fetchCover(url) {
+  async getProviderCover(url) {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new HttpError(400, 'Invalid artwork URL');
+    }
+    const urlKey = providerCoverUrl(parsed).href;
+    const cached = this.covers.get(urlKey);
+    if (cached) return cached;
+    const cover = await this.fetchCover(urlKey, { providerOnly: true });
+    this.cacheCover(urlKey, cover);
+    return cover;
+  }
+
+  async fetchCover(url, { providerOnly = false } = {}) {
     if (!url) return null;
     let parsed;
     try {
@@ -98,10 +126,24 @@ class CacheManager {
     }
     if (parsed.protocol !== 'https:') return null;
 
-    const response = await this.fetch(parsed, {
+    const requestOptions = {
       signal: AbortSignal.timeout(10000),
       headers: { Accept: 'image/*' },
-    });
+    };
+    let response;
+    if (providerOnly) {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        parsed = providerCoverUrl(parsed);
+        response = await this.fetch(parsed, { ...requestOptions, redirect: 'manual' });
+        if (![301, 302, 303, 307, 308].includes(response.status)) break;
+        const location = response.headers.get('location');
+        await response.body?.cancel();
+        if (!location || attempt === 3) throw new HttpError(502, 'Album cover redirect failed');
+        parsed = new URL(location, parsed);
+      }
+    } else {
+      response = await this.fetch(parsed, requestOptions);
+    }
     if (!response.ok) throw new HttpError(502, `Album cover request failed (${response.status})`);
 
     const contentType = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();

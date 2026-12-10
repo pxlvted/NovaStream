@@ -111,15 +111,22 @@ export function makeCover(url, title, className = 'song-cover', artist = '') {
   const safeTitle = title || 'NovaStream';
   const fallbackCover = generatedCover(safeTitle, artist);
   let usingGeneratedCover = !url;
-  image.src = url || fallbackCover;
+  let proxyUrl = /^https?:\/\//i.test(url) ? `/search/artwork?url=${encodeURIComponent(url)}` : null;
   image.alt = `${safeTitle} album cover`;
   image.loading = 'lazy';
   image.referrerPolicy = 'no-referrer';
   image.addEventListener('error', () => {
     if (usingGeneratedCover) return;
+    if (proxyUrl) {
+      const source = proxyUrl;
+      proxyUrl = null;
+      image.src = source;
+      return;
+    }
     usingGeneratedCover = true;
     image.src = fallbackCover;
   });
+  image.src = url || fallbackCover;
   frame.append(image);
   return frame;
 }

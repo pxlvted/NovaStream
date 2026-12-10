@@ -39,9 +39,17 @@ function getRecommendationSeeds(db, userId) {
     .sort((a, b) => b.rank - a.rank).slice(0, 5);
 }
 
-module.exports = function createSearchRouter({ db, musicSearch, searchLimiter }) {
+module.exports = function createSearchRouter({ db, musicSearch, cache, searchLimiter }) {
   const router = express.Router();
   router.use(requireAuth);
+
+  router.get('/artwork', catchAsync(async (req, res) => {
+    const { url } = req.query;
+    if (typeof url !== 'string' || url.length > 2048) throw new HttpError(400, 'Invalid artwork URL');
+    const cover = await cache.getProviderCover(url);
+    res.set('Cache-Control', 'private, max-age=900');
+    res.type(cover.contentType).send(cover.buffer);
+  }));
 
   function enrichTracks(results, userId) {
     const songStatement = db.prepare(`

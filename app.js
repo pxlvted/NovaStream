@@ -88,7 +88,7 @@ async function createApplication(options = {}) {
 
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
   app.use('/auth', createAuthRouter({ db, loginLimiter }));
-  app.use('/search', createSearchRouter({ db, musicSearch, searchLimiter }));
+  app.use('/search', createSearchRouter({ db, musicSearch, cache, searchLimiter }));
   app.use('/download', createDownloadRouter({ db, storage, downloader }));
   app.use('/playlists', createPlaylistsRouter({ db, storage, spotifyService, catalog: musicSearch.catalog, searchLimiter }));
   app.use('/', createPlaybackRouter({ db, storage, cache }));

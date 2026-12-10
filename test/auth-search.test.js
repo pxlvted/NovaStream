@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const { createTestContext, register, jsonResponse } = require('./helpers');
 
 test('SPA shell is served without authentication', async (t) => {
@@ -85,6 +86,58 @@ test('free search falls back to iTunes, normalizes results, and caches metadata'
   await agent.get('/search?q=test').expect(200);
   assert.equal(requests, 2, 'the cached second search should not call either provider again');
   await agent.get('/search?q=x').expect(400);
+});
+
+test('cover images retry through NovaStream before using a placeholder', async (t) => {
+  const source = readFileSync(require.resolve('../public/js/utils.js')).toString('base64');
+  const { makeCover } = await import(`data:text/javascript;base64,${source}`);
+  const originalDocument = global.document;
+  t.after(() => { global.document = originalDocument; });
+  global.document = {
+    createElement() {
+      return Object.assign(new EventTarget(), { append(child) { this.child = child; } });
+    },
+  };
+
+  const url = 'https://cdn-images.dzcdn.net/images/cover/example/500x500.jpg';
+  const { child: image } = makeCover(url, 'Example album');
+  assert.equal(image.src, url);
+  image.dispatchEvent(new Event('error'));
+  assert.equal(image.src, `/search/artwork?url=${encodeURIComponent(url)}`);
+  image.dispatchEvent(new Event('error'));
+  assert.match(image.src, /^data:image\/svg\+xml/);
+
+  const { child: local } = makeCover('/covers/42', 'Saved album');
+  local.dispatchEvent(new Event('error'));
+  assert.match(local.src, /^data:image\/svg\+xml/);
+});
+
+test('provider artwork is available on the app origin and blocks unapproved destinations', async (t) => {
+  const requests = [];
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const artwork = 'https://cdn-images.dzcdn.net/images/cover/example/500x500.jpg';
+  const redirected = 'https://api.deezer.com/album/42/image';
+  const blocked = 'https://api.deezer.com/album/43/image';
+  const context = await createTestContext({ fetchImpl: async (url, options) => {
+    const target = String(url);
+    requests.push(target);
+    assert.equal(options.redirect, 'manual');
+    if (target === redirected) return Response.redirect(artwork);
+    if (target === blocked) return Response.redirect('https://127.0.0.1/');
+    if (target === artwork) return new Response(image, { headers: { 'Content-Type': 'image/jpeg' } });
+    throw new Error(`Unexpected artwork request: ${target}`);
+  } });
+  t.after(() => context.cleanup());
+  const agent = context.agent();
+  await agent.get('/search/artwork').query({ url: artwork }).expect(401);
+  await register(agent).expect(201);
+  const cover = await agent.get('/search/artwork').query({ url: redirected.replace('https:', 'http:') })
+    .expect(200).expect('Content-Type', /image\/jpeg/).expect('Cache-Control', 'private, max-age=900');
+  assert.deepEqual(cover.body, image);
+  await agent.get('/search/artwork').query({ url: redirected }).expect(200);
+  await agent.get('/search/artwork').query({ url: 'https://dzcdn.net.example.org/image.jpg' }).expect(400);
+  await agent.get('/search/artwork').query({ url: blocked }).expect(400);
+  assert.deepEqual(requests, [redirected, artwork, blocked]);
 });
 
 test('Spotify is preferred when configured and provider rate limits fall back gracefully', async (t) => {
