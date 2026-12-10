@@ -41,6 +41,7 @@ class Downloader {
       '--output', outputTemplate,
     ];
     if (this.config.ffmpegPath) args.push('--ffmpeg-location', this.config.ffmpegPath);
+    if (this.config.ytDlpJsRuntime) args.push('--js-runtimes', this.config.ytDlpJsRuntime);
     args.push(`ytsearch1:${query}`);
 
     await new Promise((resolve, reject) => {

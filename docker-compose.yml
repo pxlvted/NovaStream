@@ -1,0 +1,52 @@
+name: novastream
+
+services:
+  novastream:
+    image: ghcr.io/pxlvted/novastream:latest
+    init: true
+    restart: unless-stopped
+    ports:
+      # Change the first number to publish NovaStream on another host port.
+      - "3000:3000"
+    environment:
+      NODE_ENV: "production"
+      PORT: "3000" # Internal port. Keep it in sync with the second number above.
+      SESSION_SECRET: "" # Blank generates a persistent secret, or set 32+ characters.
+      SESSION_COOKIE_SECURE: "false" # Set to true when serving through HTTPS.
+      TRUST_PROXY: "false" # Set to true when using one trusted reverse-proxy hop.
+      CORS_ORIGIN: "" # Optional comma-separated origins for a separately hosted frontend.
+
+      # Keep these paths within /data so the Docker volume preserves them.
+      DB_PATH: "/data/novastream.sqlite"
+      STORAGE_DIR: "/data/storage"
+      MAX_STORAGE_MB: "25000"
+      STORAGE_CLEANUP_THRESHOLD_PERCENT: "90"
+      CACHE_TTL_MINUTES: "1440"
+      CACHE_METADATA_ITEMS: "500"
+      CACHE_COVER_ITEMS: "100"
+      DOWNLOAD_TIMEOUT_MS: "300000"
+
+      SPOTIFY_API_KEY: "" # Optional Spotify bearer token.
+      # The defaults use the tools bundled with the image.
+      YT_DLP_PATH: "/usr/local/bin/yt-dlp"
+      YT_DLP_JS_RUNTIME: "node"
+      FFMPEG_PATH: "/usr/local/bin/ffmpeg"
+    volumes:
+      - novastream-data:/data
+
+volumes:
+  novastream-data:
+
+x-casaos:
+  id: io.github.pxlvted.novastream
+  main: novastream
+  scheme: http
+  index: /
+  port_map: "3000"
+  icon: https://raw.githubusercontent.com/pxlvted/NovaStream/main/public/images/logo.png
+  title:
+    en_US: NovaStream
+  category: Media
+  architectures:
+    - amd64
+    - arm64

@@ -17,6 +17,12 @@ function positiveInteger(value, name) {
   return number;
 }
 
+function booleanSetting(value, name) {
+  if (value === 'true' || value === true) return true;
+  if (value === 'false' || value === false) return false;
+  throw new Error(`${name} must be true or false`);
+}
+
 function loadEnv(overrides = {}) {
   const rootDir = overrides.rootDir || process.cwd();
   dotenv.config({ path: path.join(rootDir, '.env'), quiet: true });
@@ -79,8 +85,11 @@ function loadEnv(overrides = {}) {
     ffmpegPath: ffmpegPathOverride || bundledFfmpegPath,
     ffmpegPathOverride: Boolean(ffmpegPathOverride),
     bundledFfmpegPath,
+    ytDlpJsRuntime: read('YT_DLP_JS_RUNTIME') || null,
     downloadTimeoutMs: positiveInteger(read('DOWNLOAD_TIMEOUT_MS', 300000), 'DOWNLOAD_TIMEOUT_MS'),
     nodeEnv,
+    trustProxy: booleanSetting(read('TRUST_PROXY', nodeEnv === 'production'), 'TRUST_PROXY'),
+    sessionCookieSecure: booleanSetting(read('SESSION_COOKIE_SECURE', nodeEnv === 'production'), 'SESSION_COOKIE_SECURE'),
     corsOrigin: read('CORS_ORIGIN') || null,
   });
 }

@@ -15,4 +15,3 @@ coverage/
 .DS_Store
 storage/
 logs/
-package-lock.json

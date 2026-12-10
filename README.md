@@ -2,11 +2,17 @@
 
 Self-hosted music streaming made easy.
 
-## Prerequisites
+## Install with Docker Compose
 
-- Node.js ≥ 20
+Use [docker-compose.yml](docker-compose.yml) on any Docker host. Save the file to a folder and run this command from there.
 
-## Setup
+```bash
+docker compose up -d
+```
+
+## Run with Node.js
+
+Requires Node.js 20 or later.
 
 ```bash
 npm install

@@ -40,7 +40,7 @@ async function createApplication(options = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.db = db;
-  if (config.nodeEnv === 'production') app.set('trust proxy', 1);
+  if (config.trustProxy) app.set('trust proxy', 1);
   app.use(helmet({
     crossOriginResourcePolicy: { policy: 'same-origin' },
     contentSecurityPolicy: {
@@ -51,7 +51,7 @@ async function createApplication(options = {}) {
         imgSrc: ["'self'", 'data:', 'https:'],
         mediaSrc: ["'self'"],
         connectSrc: ["'self'"],
-        upgradeInsecureRequests: config.nodeEnv === 'production' ? [] : null,
+        upgradeInsecureRequests: config.sessionCookieSecure ? [] : null,
       },
     },
   }));
@@ -70,7 +70,7 @@ async function createApplication(options = {}) {
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: config.nodeEnv === 'production',
+      secure: config.sessionCookieSecure,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     },
   }));
