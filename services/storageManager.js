@@ -185,18 +185,22 @@ class StorageManager {
     const cleanupThresholdBytes = this.config.maxStorageBytes * this.config.storageCleanupThresholdPercent / 100;
     const pressureUsageBytes = projectedUsageBytes ?? initialUsage.usedBytes + initialUsage.reservedBytes;
     const underPressure = pressureUsageBytes >= cleanupThresholdBytes;
-    const staleSongs = this.db.prepare(`
-      SELECT * FROM songs
+    const songs = this.db.prepare(`
+      SELECT *, COALESCE(last_accessed, downloaded_at, created_at) AS last_used
+      FROM songs
       WHERE status != 'downloading'
-        AND COALESCE(last_accessed, created_at) < ?
-      ORDER BY COALESCE(last_accessed, created_at), id
-    `).all(cutoff);
+      ORDER BY last_used, id
+    `).all();
 
     let deletedSongs = 0;
     let deletedCovers = 0;
     let bytesFreed = 0;
 
-    for (const song of staleSongs) {
+    for (const song of songs) {
+      const expired = song.last_used && song.last_used < cutoff;
+      const needsSpace = underPressure && pressureUsageBytes - bytesFreed >= cleanupThresholdBytes;
+      if (!expired && !needsSpace) break;
+
       bytesFreed += await this.removeStoredFile(song.file_path, this.config.audioDir);
       this.db.prepare('DELETE FROM songs WHERE id = ?').run(song.id);
       deletedSongs += 1;
@@ -208,8 +212,6 @@ class StorageManager {
           deletedCovers += 1;
         }
       }
-
-      if (underPressure && pressureUsageBytes - bytesFreed < cleanupThresholdBytes) break;
     }
 
     const referencedCovers = new Set([

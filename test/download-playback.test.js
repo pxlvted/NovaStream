@@ -51,11 +51,18 @@ test('download saves audio and cover, deduplicates globally, and streams byte ra
   assert.equal(range.body.length, 100);
   await agent.get(`/stream/${stored.id}`).set('Range', 'bytes=99999-').expect(416);
 
+  const oldLastAccessed = '2000-01-01 00:00:00';
+  context.db.prepare('UPDATE songs SET last_accessed = ? WHERE id = ?').run(oldLastAccessed, stored.id);
   await agent.post('/download').send(song).expect(200).expect(({ body }) => {
     assert.equal(body.duplicate, true);
     assert.equal(body.songId, stored.id);
   });
+  assert.notEqual(context.db.prepare('SELECT last_accessed FROM songs WHERE id = ?').get(stored.id).last_accessed, oldLastAccessed);
   assert.equal(context.runnerCalls(), 1);
+
+  context.db.prepare('UPDATE songs SET last_accessed = ? WHERE id = ?').run(oldLastAccessed, stored.id);
+  await agent.post(`/history/${stored.id}`).expect(201);
+  assert.notEqual(context.db.prepare('SELECT last_accessed FROM songs WHERE id = ?').get(stored.id).last_accessed, oldLastAccessed);
 
   const otherUser = context.agent();
   await register(otherUser, 'other-listener');

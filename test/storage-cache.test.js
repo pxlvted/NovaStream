@@ -107,10 +107,11 @@ test('TTL cleanup deletes stale songs and covers but preserves recently accessed
   assert.equal(context.db.prepare('SELECT COUNT(*) AS count FROM user_songs WHERE song_id = ?').get(fresh.id).count, 1);
 });
 
-test('storage pressure removes only enough TTL-expired media to fall below the configured threshold', async (t) => {
+test('storage pressure evicts the least recently used song even before its TTL expires', async (t) => {
   const context = await createTestContext({
     maxStorageMb: 0.02,
-    storageCleanupThresholdPercent: 90,
+    cacheTtlMinutes: 60,
+    storageCleanupThresholdPercent: 100,
     downloadRunner: async ({ outputPath }) => fs.promises.writeFile(outputPath, Buffer.alloc(2048, 1)),
   });
   t.after(() => context.cleanup());
@@ -127,16 +128,19 @@ test('storage pressure removes only enough TTL-expired media to fall below the c
     downloads.push(context.db.prepare('SELECT * FROM songs WHERE id = ?').get(started.body.songId));
   }
 
-  const old = '2000-01-01 00:00:00';
-  context.db.prepare('UPDATE songs SET last_accessed = ? WHERE id IN (?, ?)').run(old, downloads[0].id, downloads[1].id);
-  const reservation = await context.services.storage.reserve(1);
+  context.db.prepare("UPDATE songs SET last_accessed = datetime('now', '-5 minutes')").run();
+  context.db.prepare("UPDATE songs SET last_accessed = datetime('now', '-10 minutes') WHERE id = ?").run(downloads[1].id);
+  context.db.prepare('UPDATE songs SET last_accessed = CURRENT_TIMESTAMP WHERE id = ?').run(downloads[0].id);
+  const reservation = await context.services.storage.reserve(1000);
   context.services.storage.release(reservation);
 
-  assert.equal(fs.existsSync(downloads[0].file_path), false);
-  assert.equal(fs.existsSync(downloads[1].file_path), true);
+  assert.equal(fs.existsSync(downloads[1].file_path), false);
+  assert.equal(context.db.prepare('SELECT 1 FROM songs WHERE id = ?').get(downloads[1].id), undefined);
+  assert.equal(fs.existsSync(downloads[0].file_path), true);
   assert.equal(fs.existsSync(downloads[2].file_path), true);
+  assert.equal(context.db.prepare('SELECT COUNT(*) AS count FROM songs').get().count, 9);
   const usage = await context.services.storage.getUsage();
-  assert.ok(usage.usedBytes < context.config.maxStorageBytes * 0.9);
+  assert.ok(usage.usedBytes + 1000 < context.config.maxStorageBytes);
   assert.ok(usage.usedBytes <= context.config.maxStorageBytes);
 });
 

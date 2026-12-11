@@ -91,6 +91,7 @@ module.exports = function createPlaybackRouter({ db, storage, cache }) {
     }
 
     db.prepare('INSERT INTO listening_history (user_id, song_id) VALUES (?, ?)').run(req.user.id, songId);
+    db.prepare('UPDATE songs SET last_accessed = CURRENT_TIMESTAMP WHERE id = ?').run(songId);
     db.prepare(`
       DELETE FROM listening_history
       WHERE user_id = ? AND id NOT IN (

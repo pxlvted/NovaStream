@@ -47,6 +47,7 @@ module.exports = function createDownloadRouter({ db, storage, downloader }) {
       try {
         await fs.access(storage.resolveStoredPath(song.file_path, storage.config.audioDir));
         db.prepare('INSERT OR IGNORE INTO user_songs (user_id, song_id) VALUES (?, ?)').run(req.user.id, song.id);
+        db.prepare('UPDATE songs SET last_accessed = CURRENT_TIMESTAMP WHERE id = ?').run(song.id);
         return res.json({ downloadId: null, songId: song.id, status: 'completed', progress: 100, duplicate: true });
       } catch {
         db.prepare("UPDATE songs SET status = 'failed', file_path = NULL, file_size_bytes = 0 WHERE id = ?").run(song.id);

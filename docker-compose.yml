@@ -20,8 +20,8 @@ services:
       DB_PATH: "/data/novastream.sqlite"
       STORAGE_DIR: "/data/storage"
       MAX_STORAGE_MB: "25000"
-      STORAGE_CLEANUP_THRESHOLD_PERCENT: "90"
-      CACHE_TTL_MINUTES: "1440"
+      STORAGE_CLEANUP_THRESHOLD_PERCENT: "90" # Start least-recently-used cleanup at this percentage.
+      CACHE_TTL_MINUTES: "1440" # Remove songs unused for longer than this during scheduled cleanup.
       CACHE_METADATA_ITEMS: "500"
       CACHE_COVER_ITEMS: "100"
       DOWNLOAD_TIMEOUT_MS: "300000"

@@ -24,6 +24,10 @@ The server listens on all IPv4 interfaces. On the host, open `http://localhost:3
 
 If the other computer cannot connect, allow inbound TCP traffic for the configured port in Windows Defender Firewall on the **Private** network profile.
 
+## Storage cleanup
+
+Songs are ordered by their most recent playback, play-history entry, or download request. When storage reaches `STORAGE_CLEANUP_THRESHOLD_PERCENT` of `MAX_STORAGE_MB` (90% by default), the least recently used songs are deleted until storage is back below that threshold, even if their cache TTL has not elapsed. Songs unused for longer than `CACHE_TTL_MINUTES` are also deleted during scheduled cleanup. Active downloads are never deleted by cleanup.
+
 ## API
 
 | Method | Endpoint | Auth |
