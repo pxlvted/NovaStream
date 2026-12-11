@@ -131,10 +131,11 @@ img { display: block; }
 .auth-shell {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   display: grid;
   grid-template-columns: minmax(360px, 1fr) minmax(380px, 520px);
   background: #101010;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .auth-hero {
@@ -275,6 +276,50 @@ img { display: block; }
   font-size: 12px;
 }
 .privacy-note { margin: 16px 0 0; text-align: center; color: var(--muted); font-size: 11px; }
+
+@media (max-width: 900px) {
+  .auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    background: var(--bg);
+  }
+
+  .auth-hero {
+    align-items: center;
+    padding: 24px 16px 16px;
+    background: transparent;
+    border: 0;
+  }
+
+  .auth-hero .hero-copy,
+  .auth-hero .feature-list { display: none; }
+
+  .brand-large {
+    position: static;
+    width: auto;
+    height: auto;
+    font-size: 20px;
+  }
+
+  .brand-large .brand-mark { width: 36px; height: 36px; }
+
+  .auth-panel {
+    align-items: start;
+    padding: 0 16px 24px;
+    background: transparent;
+  }
+
+  .auth-card {
+    padding: clamp(18px, 5vw, 30px);
+    border-radius: 16px;
+  }
+
+  .auth-card > .theme-toggle { width: 44px; min-height: 44px; }
+  .auth-card h2 { font-size: 25px; }
+  .auth-tabs { height: auto; margin: 14px 0; }
+  .auth-form input { font-size: 16px; }
+  .auth-form .button { min-height: 48px; margin-top: 6px; }
+}
 
 .button {
   display: inline-flex;

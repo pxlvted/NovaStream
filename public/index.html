@@ -47,7 +47,7 @@
 
                 <form id="login-form" class="auth-form">
                     <label for="login-username">Username</label>
-                    <input id="login-username" name="username" type="text" autocomplete="username" minlength="3" maxlength="32" required placeholder="Your username">
+                    <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required placeholder="Your username">
                     <label for="login-password">Password</label>
                     <input id="login-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="72" required placeholder="Your password">
                     <button class="button button-primary button-full" type="submit">Log in</button>
@@ -55,7 +55,7 @@
 
                 <form id="register-form" class="auth-form" hidden>
                     <label for="register-username">Choose a username</label>
-                    <input id="register-username" name="username" type="text" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" required placeholder="3–32 characters">
+                    <input id="register-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" required placeholder="3–32 characters">
                     <label for="register-password">Choose a password</label>
                     <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required placeholder="At least 8 characters">
                     <p class="field-hint">Use 8 or more characters. A unique passphrase is best.</p>
